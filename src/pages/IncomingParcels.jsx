@@ -100,14 +100,6 @@ const IncomingParcels = () => {
         );
     };
 
-    // Seuls les colis partis ET avec agence assignée sont réceptionnables.
-    const receptionnableParcels = useMemo(
-        () => filteredParcels.filter(
-            p => hasDepartedOrigin(p.expedition?.statut_expedition) && getAgencyForColis(p.code_colis)
-        ),
-        [filteredParcels]
-    );
-
     const toggleSelectAll = () => {
         const receptionnableCodes = receptionnableParcels.map(p => p.code_colis);
         const allSelected = receptionnableCodes.length > 0 &&
@@ -285,6 +277,14 @@ const IncomingParcels = () => {
             );
         });
     }, [items, searchTerm]);
+
+    // Seuls les colis partis ET avec agence assignée sont réceptionnables.
+    const receptionnableParcels = useMemo(
+        () => filteredParcels.filter(
+            p => hasDepartedOrigin(p.expedition?.statut_expedition) && getAgencyForColis(p.code_colis)
+        ),
+        [filteredParcels]
+    );
 
     // Regroupement par expédition
     const groupedParcels = useMemo(() => {
