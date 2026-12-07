@@ -344,7 +344,13 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition }) => {
                             <div className="flex items-start gap-2">
                                 <MapPin size={16} className="text-slate-400 shrink-0 mt-0.5" />
                                 <span>
-                                    {selectedExpedition.expediteur?.adresse}, {selectedExpedition.expediteur?.ville}
+                                    {selectedExpedition.expediteur?.adresse}
+                                    {selectedExpedition.expediteur?.quartier && `, ${selectedExpedition.expediteur.quartier}`}
+                                    <br />
+                                    {selectedExpedition.expediteur?.code_postal && (
+                                        <span className="text-slate-500">{selectedExpedition.expediteur.code_postal} </span>
+                                    )}
+                                    {selectedExpedition.expediteur?.ville}
                                     <br />
                                     <span className="text-slate-400 font-medium">{selectedExpedition.pays_depart}</span>
                                 </span>
@@ -370,7 +376,13 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition }) => {
                             <div className="flex items-start gap-2">
                                 <MapPin size={16} className="text-slate-400 shrink-0 mt-0.5" />
                                 <span>
-                                    {selectedExpedition.destinataire?.adresse}, {selectedExpedition.destinataire?.ville}
+                                    {selectedExpedition.destinataire?.adresse}
+                                    {selectedExpedition.destinataire?.quartier && `, ${selectedExpedition.destinataire.quartier}`}
+                                    <br />
+                                    {selectedExpedition.destinataire?.code_postal && (
+                                        <span className="text-slate-500">{selectedExpedition.destinataire.code_postal} </span>
+                                    )}
+                                    {selectedExpedition.destinataire?.ville}
                                     <br />
                                     <span className="text-slate-400 font-medium">{selectedExpedition.pays_destination}</span>
                                 </span>

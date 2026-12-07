@@ -17,6 +17,7 @@ const TARGET_MODES = {
   AGENCE: 'agence',
   PAYS: 'pays',
   VILLES: 'villes',
+  AGENCES_SELECTION: 'agences_selection',
 };
 
 const CIBLES = [
@@ -41,6 +42,8 @@ const emptyForm = {
   agence_id: '',
   pays_cible: [],
   communes_cible: [],
+  agences_cible: [],
+  selectionPaysFiltre: '',
   programmer: false,
   scheduled_at: '',
 };
@@ -146,6 +149,8 @@ const Announcements = () => {
       agence_id: a.agence?.id || '',
       pays_cible: [],
       communes_cible: [],
+      agences_cible: [],
+      selectionPaysFiltre: '',
       programmer: !!a.scheduled_at,
       scheduled_at: a.scheduled_at ? format(new Date(a.scheduled_at), "yyyy-MM-dd'T'HH:mm") : '',
     });
@@ -167,6 +172,13 @@ const Announcements = () => {
     }));
   };
 
+  const toggleAgenceCible = (agenceId) => {
+    setForm((p) => ({
+      ...p,
+      agences_cible: p.agences_cible.includes(agenceId) ? p.agences_cible.filter((x) => x !== agenceId) : [...p.agences_cible, agenceId],
+    }));
+  };
+
   const toggleCible = (key) => {
     setForm((p) => ({
       ...p,
@@ -183,6 +195,7 @@ const Announcements = () => {
       : ciblesAgences && form.targetMode === TARGET_MODES.AGENCE && !form.agence_id ? 'Sélectionnez une agence.'
       : ciblesAgences && form.targetMode === TARGET_MODES.PAYS && form.pays_cible.length === 0 ? 'Sélectionnez au moins un pays.'
       : ciblesAgences && form.targetMode === TARGET_MODES.VILLES && form.communes_cible.length === 0 ? 'Sélectionnez au moins une ville.'
+      : ciblesAgences && form.targetMode === TARGET_MODES.AGENCES_SELECTION && form.agences_cible.length === 0 ? 'Sélectionnez au moins une agence.'
       : form.programmer && !form.scheduled_at ? "Choisissez la date et l'heure d'envoi."
       : null;
     if (erreur) {
@@ -195,6 +208,7 @@ const Announcements = () => {
       if (form.targetMode === TARGET_MODES.AGENCE) payload.agence_id = form.agence_id;
       if (form.targetMode === TARGET_MODES.PAYS) payload.pays_cible = form.pays_cible;
       if (form.targetMode === TARGET_MODES.VILLES) payload.communes_cible = form.communes_cible;
+      if (form.targetMode === TARGET_MODES.AGENCES_SELECTION) payload.agence_ids_cible = form.agences_cible;
     }
     if (form.programmer) payload.scheduled_at = new Date(form.scheduled_at).toISOString();
 
@@ -597,12 +611,13 @@ const Announcements = () => {
             {ciblesAgences && (
               <div>
                 <p className="text-sm font-semibold text-slate-700 mb-1.5">Quelles agences ?</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {[
                     { mode: TARGET_MODES.ALL, label: 'Toutes', icon: Users },
                     { mode: TARGET_MODES.AGENCE, label: 'Une agence', icon: Building2 },
                     { mode: TARGET_MODES.PAYS, label: 'Par pays', icon: Globe },
                     { mode: TARGET_MODES.VILLES, label: 'Par ville', icon: MapPin },
+                    { mode: TARGET_MODES.AGENCES_SELECTION, label: 'Sélection', icon: Check },
                   ].map(({ mode, label, icon: Icon }) => (
                     <button
                       key={mode}
@@ -670,6 +685,46 @@ const Announcements = () => {
                     ))}
                     {communesDisponibles.length === 0 && (
                       <p className="text-xs text-slate-400">Aucune commune n'est encore utilisée par une agence.</p>
+                    )}
+                  </div>
+                )}
+
+                {form.targetMode === TARGET_MODES.AGENCES_SELECTION && (
+                  <div className="mt-2 space-y-2">
+                    <select
+                      value={form.selectionPaysFiltre}
+                      onChange={(e) => setForm((p) => ({ ...p, selectionPaysFiltre: e.target.value }))}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500"
+                    >
+                      <option value="">Tous les pays</option>
+                      {paysDisponibles.map((pays) => (
+                        <option key={pays} value={pays}>{pays}</option>
+                      ))}
+                    </select>
+                    <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white">
+                      {(agences || [])
+                        .filter((a) => a.actif && (!form.selectionPaysFiltre || a.pays === form.selectionPaysFiltre))
+                        .map((a) => {
+                          const checked = form.agences_cible.includes(a.id);
+                          return (
+                            <label key={a.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 transition-colors ${checked ? 'bg-indigo-50/40' : ''}`}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleAgenceCible(a.id)}
+                                className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                              />
+                              <span className="text-sm font-medium text-slate-800 flex-1 truncate">{a.nom_agence}</span>
+                              <span className="text-xs text-slate-400 shrink-0">{a.pays}</span>
+                            </label>
+                          );
+                        })}
+                      {(agences || []).filter((a) => a.actif && (!form.selectionPaysFiltre || a.pays === form.selectionPaysFiltre)).length === 0 && (
+                        <p className="text-xs text-slate-400 p-3">Aucune agence disponible.</p>
+                      )}
+                    </div>
+                    {form.agences_cible.length > 0 && (
+                      <p className="text-xs text-indigo-600 font-semibold">{form.agences_cible.length} agence{form.agences_cible.length > 1 ? 's' : ''} sélectionnée{form.agences_cible.length > 1 ? 's' : ''}</p>
                     )}
                   </div>
                 )}
