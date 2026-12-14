@@ -6,6 +6,7 @@ import { fetchBackofficeExpeditions } from '../redux/slices/backofficeSlice';
 import { format, subDays, isWithinInterval, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { getCurrencyLabel } from '../utils/format';
+import { expeditionMatchesSearch } from '../utils/normalizeSearch';
 import {
   Search,
   MapPin ,
@@ -29,13 +30,14 @@ import ViewDetailsButton from '../components/common/ViewDetailsButton';
 import ExpeditionDetailModal from '../components/expedition/ExpeditionDetailModal';
 import StatCard from '../components/agence/StatCard';
 import { getExpeditionStatusLabel, getStatusStyles } from '../utils/statusTranslations';
-import { createPDFHeader, createPDFFooter, createSummaryCards, formatPDFNumber, cleanPDFText } from '../utils/pdfHelper';
+import { PDF_COLORS, formatPDFNumber, pdfFileSlug, startReport, drawKpis, drawTable, finishReport } from '../utils/pdfHelper';
 
 const Historique = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { expeditions, isLoadingExpeditions, expeditionsError, hasLoadedExpeditions } = useSelector((state) => state.backoffice);
+  const { expeditions, expeditionsMeta, isLoadingExpeditions, expeditionsError, hasLoadedExpeditions } = useSelector((state) => state.backoffice);
+  const [currentPage, setCurrentPage] = useState(1);
   
   console.log('Expeditions from Redux:', expeditions);
   console.log('isLoadingExpeditions:', isLoadingExpeditions);
@@ -54,28 +56,28 @@ const Historique = () => {
   // Initialisable via ?tab=interville (ex: depuis la carte du dashboard).
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'interville' ? 'interville' : 'international');
 
-  // Charger toutes les expéditions au premier rendu si pas déjà fait.
-  // Le filtrage Toutes/Départs/Arrivées se fait ensuite en local sur la liste déjà chargée.
   useEffect(() => {
-    if (!hasLoadedExpeditions && !isLoadingExpeditions) {
-      loadExpeditions();
-    }
+    loadExpeditions(currentPage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [currentPage]);
 
-  const loadExpeditions = async () => {
+  const loadExpeditions = async (page = 1) => {
     if (isRefreshing || isLoadingExpeditions) return;
 
     setIsRefreshing(true);
     try {
-      // Pas de params : on récupère tout, le filtrage se fait en local ensuite
-      const result = await dispatch(fetchBackofficeExpeditions({})).unwrap();
+      await dispatch(fetchBackofficeExpeditions({ page })).unwrap();
       setLastUpdated(new Date());
     } catch (error) {
       console.error("Erreur lors du chargement des expéditions:", error);
     } finally {
       setIsRefreshing(false);
     }
+  };
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > (expeditionsMeta?.last_page ?? 1)) return;
+    setCurrentPage(page);
   };
 
   // Filtrer les expéditions selon le terme de recherche ET le mode (Toutes / Départs / Arrivées)
@@ -103,10 +105,9 @@ const Historique = () => {
       const searchLower = searchTerm.toLowerCase();
       const colisList = Array.isArray(exp.colis) ? exp.colis : [];
       return (
-        exp.reference?.toLowerCase().includes(searchLower) ||
+        expeditionMatchesSearch(exp, searchLower) ||
         exp.agence?.nom_agence?.toLowerCase().includes(searchLower) ||
         exp.pays_destination?.toLowerCase().includes(searchLower) ||
-        exp.expediteur?.nom_prenom?.toLowerCase().includes(searchLower) ||
         colisList.some((c) => c.code_colis?.toLowerCase().includes(searchLower))
       );
     });
@@ -145,89 +146,66 @@ const Historique = () => {
 
   // Export PDF
   const exportToPDF = async () => {
-    const { jsPDF } = await import('jspdf');
-    const { default: autoTable } = await import('jspdf-autotable');
-    const doc = new jsPDF();
-    const modeLabel = filterMode === 'depart' ? 'DEPARTS' : filterMode === 'arrivee' ? 'ARRIVEES' : 'TOUTES EXPEDITIONS';
-    const period = `Filtre: ${modeLabel} - ${filteredExpeditions.length} expéditions`;
+    const devise = getCurrencyLabel();
+    const isInterville = activeTab === 'interville';
+    const modeLabel = isInterville ? null : ({ depart: 'Départs', arrivee: 'Arrivées' }[filterMode] || 'Toutes les expéditions');
+    const subtitle = [isInterville ? 'Interville' : 'International', modeLabel].filter(Boolean).join(' · ');
+    const dateOf = (exp) => new Date(exp.date_expedition_depart || exp.created_at);
+    const rows = [...filteredExpeditions].sort((a, b) => dateOf(a) - dateOf(b));
+    const dates = rows.map(dateOf);
 
-    // En-tête uniformisé
-    createPDFHeader(doc, {
-      title: "HISTORIQUE EXPEDITIONS",
-      subtitle: modeLabel,
-      period: period,
-      metadata1: `GAIN TOTAL: ${formatPDFNumber(totals.totalGain)} ${getCurrencyLabel()}`
+    const ctx = await startReport({
+      title: 'Historique des expéditions',
+      subtitle,
+      meta: [
+        ...(dates.length ? [{ label: 'Période', value: `${format(dates[0], 'dd/MM/yyyy')} - ${format(dates[dates.length - 1], 'dd/MM/yyyy')}` }] : []),
+        { label: 'Expéditions', value: String(rows.length) },
+      ],
     });
 
-    // Cartes de synthèse inspirées du design Historique
-    createSummaryCards(doc, [
-      { title: "Total Expéditions", value: filteredExpeditions.length.toString(), colorClass: "text-slate-900" },
-      { title: "Gain Total", value: `${formatPDFNumber(totals.totalGain)} ${getCurrencyLabel()}`, colorClass: "text-emerald-600" },
-      { title: "En départ", value: totals.departCount.toString(), colorClass: "text-orange-600" },
-      { title: "En arrivée", value: totals.arriveeCount.toString(), colorClass: "text-purple-600" }
-    ]);
+    drawKpis(ctx, isInterville
+      ? [
+          { label: 'Expéditions', value: String(rows.length), highlight: true },
+          { label: 'Agences concernées', value: String(new Set(rows.map((e) => e.agence?.id).filter(Boolean)).size) },
+        ]
+      : [
+          { label: 'Gain backoffice', value: formatPDFNumber(totals.totalGain), devise, highlight: true, sub: rows.length ? `Moy. ${formatPDFNumber(totals.totalGain / rows.length)} ${devise} / exp.` : '' },
+          { label: 'Expéditions', value: String(rows.length) },
+          { label: 'En départ', value: String(totals.departCount), color: PDF_COLORS.agences },
+          { label: 'En arrivée', value: String(totals.arriveeCount), color: PDF_COLORS.livreurs },
+        ]);
 
-    // Table (Parfaite symétrie avec le tableau de l'application)
-    const tableColumn = [
-        "Expédition", 
-        "Date / Agence", 
-        "Destination", 
-        "Rôle Backoffice", 
-        "Gain", 
-        "Statut"
-    ];
+    const roleLabel = (exp) => (Array.isArray(exp.backoffice_role) && exp.backoffice_role.length
+      ? exp.backoffice_role.map((r) => (r === 'depart' ? 'Départ' : 'Arrivée')).join(' + ')
+      : '—');
 
-    const tableRows = filteredExpeditions.map(exp => {
-        const roles = exp.backoffice_role && Array.isArray(exp.backoffice_role) 
-            ? exp.backoffice_role.map(r => r === 'depart' ? 'Départ' : 'Arrivée').join(', ')
-            : 'N/A';
-        
-        return [
-            `${exp.reference}\n${cleanPDFText(getExpeditionStatusLabel(exp.statut_expedition))}`,
-            `${format(new Date(exp.date_expedition_depart || exp.created_at), 'dd/MM/yyyy')}\n${cleanPDFText(exp.agence?.nom_agence || 'N/A')}`,
-            cleanPDFText(exp.pays_destination || 'N/A'),
-            roles,
-            `${formatPDFNumber(exp.backoffice_gain || 0)} ${getCurrencyLabel()}`,
-            cleanPDFText(getExpeditionStatusLabel(exp.statut_expedition))
-        ];
-    });
-
-    autoTable(doc, {
-      head: [tableColumn],
-      body: tableRows,
-      startY: 95,
-      theme: 'grid',
-      headStyles: { 
-          fillColor: [15, 23, 42], 
-          fontSize: 7, 
-          fontStyle: 'bold', 
-          halign: 'center' 
-      },
-      bodyStyles: { 
-          fontSize: 6.5, 
-          valign: 'middle' 
-      },
+    drawTable(ctx, {
+      head: [[
+        'Date', 'Référence', 'Agence', 'Destination', 'Statut',
+        ...(isInterville ? [] : ['Rôle', { content: `Gain (${devise})`, styles: { halign: 'right' } }]),
+      ]],
+      body: rows.length
+        ? rows.map((exp) => [
+            format(dateOf(exp), 'dd/MM/yyyy'),
+            exp.reference || '—',
+            exp.agence?.nom_agence || '—',
+            exp.pays_destination || '—',
+            getExpeditionStatusLabel(exp.statut_expedition) || '—',
+            ...(isInterville ? [] : [roleLabel(exp), formatPDFNumber(exp.backoffice_gain || 0)]),
+          ])
+        : [[{ content: 'Aucune expédition.', colSpan: isInterville ? 5 : 7, styles: { halign: 'center', textColor: PDF_COLORS.muted, fontStyle: 'italic' } }]],
+      foot: rows.length && !isInterville ? [[
+        { content: `TOTAL · ${rows.length} expédition${rows.length > 1 ? 's' : ''}`, colSpan: 6 },
+        { content: formatPDFNumber(totals.totalGain), styles: { halign: 'right' } },
+      ]] : undefined,
       columnStyles: {
-          0: { cellWidth: 35 },
-          1: { cellWidth: 35 },
-          2: { cellWidth: 30 },
-          3: { cellWidth: 35 },
-          4: { halign: 'right', fontStyle: 'bold', cellWidth: 25 },
-          5: { halign: 'center', cellWidth: 25 }
+        0: { cellWidth: 19 },
+        1: { cellWidth: 30, fontStyle: 'bold' },
+        ...(isInterville ? {} : { 5: { cellWidth: 24 }, 6: { cellWidth: 26, halign: 'right', fontStyle: 'bold', textColor: PDF_COLORS.backoffice } }),
       },
-      alternateRowStyles: { fillColor: [249, 250, 251] },
-      margin: { top: 80, left: 14, right: 14 },
-      styles: { cellPadding: 2 }
     });
 
-    // Pied de page uniformisé
-    createPDFFooter(doc, {
-      company: 'Tour Shop',
-      pageNumber: '1',
-      totalPages: '1'
-    });
-
-    doc.save(`historique-backoffice-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+    finishReport(ctx, `Historique_${pdfFileSlug(subtitle)}_${format(new Date(), 'yyyy-MM-dd')}`);
   };
 
   return (
@@ -417,7 +395,7 @@ const Historique = () => {
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                 <input
                   type="text"
-                  placeholder="Réf. expédition ou code colis..."
+                  placeholder="Référence, code colis, expéditeur, destinataire..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-11 pr-4 py-2.5 border border-slate-200 rounded-lg text-base focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-64"
@@ -606,6 +584,35 @@ const Historique = () => {
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {expeditionsMeta && expeditionsMeta.last_page > 1 && (
+        <div className="flex items-center justify-between px-4 py-3 bg-white border border-slate-200 rounded-xl">
+          <span className="text-xs text-slate-500">
+            Page <span className="font-bold text-slate-900">{expeditionsMeta.current_page}</span> sur <span className="font-bold text-slate-900">{expeditionsMeta.last_page}</span>
+            {' '}— {expeditionsMeta.total} expéditions
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => handlePageChange(expeditionsMeta.current_page - 1)}
+              disabled={expeditionsMeta.current_page === 1 || isLoadingExpeditions}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Précédent
+            </button>
+            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-900 text-xs font-bold">
+              {expeditionsMeta.current_page} / {expeditionsMeta.last_page}
+            </span>
+            <button
+              onClick={() => handlePageChange(expeditionsMeta.current_page + 1)}
+              disabled={expeditionsMeta.current_page === expeditionsMeta.last_page || isLoadingExpeditions}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Suivant
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Footer avec dernières infos */}
       {lastUpdated && (

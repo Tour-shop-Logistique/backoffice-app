@@ -85,6 +85,7 @@ const backofficeSlice = createSlice({
     devise: cachedConfig?.devise || 'XOF',
     error: null,
     expeditions: [],
+    expeditionsMeta: { current_page: 1, last_page: 1, per_page: 50, total: 0 },
     isLoadingExpeditions: false,
     expeditionsError: null,
     hasLoadedExpeditions: false,
@@ -169,12 +170,12 @@ const backofficeSlice = createSlice({
       .addCase(fetchBackofficeExpeditions.fulfilled, (state, action) => {
         state.isLoadingExpeditions = false;
         state.hasLoadedExpeditions = true;
-        // S'assurer que les données sont toujours un tableau
         const payload = action.payload;
         if (Array.isArray(payload)) {
           state.expeditions = payload;
         } else if (payload && Array.isArray(payload.data)) {
           state.expeditions = payload.data;
+          if (payload.meta) state.expeditionsMeta = payload.meta;
         } else {
           state.expeditions = [];
         }
