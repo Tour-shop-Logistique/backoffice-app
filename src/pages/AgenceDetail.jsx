@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { getCurrencyLabel } from '../utils/format';
+import { expeditionMatchesSearch } from '../utils/normalizeSearch';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -58,7 +59,7 @@ import StatCard from "../components/agence/StatCard";
 import ExpeditionDetailModal from "../components/expedition/ExpeditionDetailModal";
 import AgencyTariffTable from "../components/agence/AgencyTariffTable";
 import { getExpeditionStatusLabel, getStatusStyles } from "../utils/statusTranslations";
-import { createPDFHeader, createPDFFooter, createSummaryCards, formatPDFNumber, cleanPDFText } from '../utils/pdfHelper';
+import { generateComptabilitePDF } from '../utils/comptabilitePdf';
 
 const AgenceDetail = () => {
     const { id } = useParams();
@@ -150,9 +151,7 @@ const AgenceDetail = () => {
         const term = expeditionSearch.toLowerCase().trim();
         if (!term) return currentAgencyExpeditions;
         return currentAgencyExpeditions.filter(e =>
-            e.reference?.toLowerCase().includes(term) ||
-            e.expediteur?.nom_prenom?.toLowerCase().includes(term) ||
-            e.destinataire?.nom_prenom?.toLowerCase().includes(term) ||
+            expeditionMatchesSearch(e, term) ||
             e.pays_depart?.toLowerCase().includes(term) ||
             e.pays_destination?.toLowerCase().includes(term)
         );
@@ -235,89 +234,15 @@ const AgenceDetail = () => {
         setIsDateModalOpen(false);
     };
 
-    const handleDownloadPDF = async () => {
+    const handleDownloadPDF = () => {
         if (!currentAgencyAccounting.summary) return;
-        const { jsPDF } = await import('jspdf');
-        const { default: autoTable } = await import('jspdf-autotable');
-        const doc = new jsPDF();
-        const summary = currentAgencyAccounting.summary;
-        const period = `du ${format(new Date(dateRange.startDate), 'dd/MM/yyyy')} au ${format(new Date(dateRange.endDate), 'dd/MM/yyyy')}`;
-
-        // En-tête uniformisé
-        createPDFHeader(doc, {
-          title: "RAPPORT COMPTABLE AGENCE",
-          subtitle: currentAgence?.nom_agence?.toUpperCase() || 'AGENCE LOCALE',
-          period: period,
-          country: currentAgence?.pays || 'N/A'
+        return generateComptabilitePDF({
+            items: currentAgencyAccounting.items || [],
+            dateDebut: dateRange.startDate,
+            dateFin: dateRange.endDate,
+            pays: currentAgence?.pays,
+            agence: currentAgence?.nom_agence || 'Agence',
         });
-
-        // Cartes de synthèse inspirées du design Historique
-        createSummaryCards(doc, [
-          { title: "POTENTIEL (DÛ)", value: `${formatPDFNumber(summary.potential?.total_client_due || 0)} ${getCurrencyLabel()}`, colorClass: "text-slate-900" },
-          { title: "PART BACKOFFICE", value: `${formatPDFNumber(summary.potential?.total_backoffice || 0)} ${getCurrencyLabel()}`, colorClass: "text-emerald-600" },
-          { title: "PART AGENCE", value: `${formatPDFNumber(summary.potential?.total_agence || 0)} ${getCurrencyLabel()}`, colorClass: "text-orange-600" },
-          { title: "VOL. EXPEDITIONS", value: (summary.count || 0).toString(), colorClass: "text-purple-600" }
-        ]);
-
-        // Table (Parfaite symétrie avec le tableau de l'application)
-        const tableColumn = [
-            "Expédition", 
-            "Date / Agence", 
-            "À Percevoir", 
-            "Part Backoffice", 
-            "Part Agence", 
-            "Etat Reglements"
-        ];
-
-        const tableRows = currentAgencyAccounting.items.map(item => {
-            const acc = item.accounting_details || { backoffice_depart: 0, backoffice_arrivee: 0, agence_depart: 0, agence_arrivee: 0, total_client_due: 0 };
-            const statusExp = item.statut_paiement_expedition === 'paye' ? '[PAYE] Expedition' : '[NON PAYE] Expedition';
-            const statusFrais = item.statut_paiement_frais === 'paye' ? '[PAYE] Frais' : '[NON PAYE] Frais';
-            
-            return [
-                `${item.reference}\n${cleanPDFText(getExpeditionStatusLabel(item.statut_expedition))}`,
-                `${format(new Date(item.date_expedition_depart || item.created_at), 'dd/MM/yyyy')}\n${item.agence?.nom_agence || 'N/A'}`,
-                `${formatPDFNumber(acc.total_client_due)}`,
-                `${formatPDFNumber((acc.backoffice_depart || 0) + (acc.backoffice_arrivee || 0))}`,
-                `${formatPDFNumber((acc.agence_depart || 0) + (acc.agence_arrivee || 0))}`,
-                `${statusExp}\n${statusFrais}`
-            ];
-        });
-
-        autoTable(doc, {
-          head: [tableColumn],
-          body: tableRows,
-          startY: 95,
-          theme: 'grid',
-          headStyles: { 
-              fillColor: [15, 23, 42], 
-              fontSize: 7, 
-              fontStyle: 'bold', 
-              halign: 'center' 
-          },
-          bodyStyles: { 
-              fontSize: 6.5, 
-              valign: 'middle' 
-          },
-          columnStyles: {
-              2: { halign: 'right' },
-              3: { halign: 'right', fontStyle: 'bold' },
-              4: { halign: 'right' },
-              5: { halign: 'center', fontSize: 6 }
-          },
-          alternateRowStyles: { fillColor: [249, 250, 251] },
-          margin: { top: 85, left: 14, right: 14 },
-          styles: { cellPadding: 2 }
-        });
-
-        // Pied de page uniformisé
-        createPDFFooter(doc, {
-          company: 'Tour Shop',
-          pageNumber: '1',
-          totalPages: '1'
-        });
-
-        doc.save(`Rapport_Comptable_${currentAgence.nom_agence}_${dateRange.startDate}.pdf`);
     };
 
     // Cleanup au démontage

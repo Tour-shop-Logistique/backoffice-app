@@ -2,7 +2,10 @@ import React, { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchBilanMensuel } from '../../redux/slices/parcelSlice';
 import { getCurrencyLabel } from '../../utils/format';
-import { createPDFHeader, createPDFFooter, createSummaryCards, formatPDFNumber } from '../../utils/pdfHelper';
+import {
+  PDF_COLORS, formatPDFNumber, formatPDFPercent, pdfFileSlug,
+  startReport, drawKpis, drawSectionTitle, drawBreakdown, drawTable, drawNote, finishReport,
+} from '../../utils/pdfHelper';
 import StatCard from '../agence/StatCard';
 import {
   Wallet,
@@ -52,27 +55,67 @@ const BilanMensuel = () => {
   const beneficeTotal = data?.benefice_total || 0;
 
   const handleDownloadPDF = async () => {
-    const { jsPDF } = await import('jspdf');
-    const doc = new jsPDF();
+    const devise = getCurrencyLabel();
     const periodeLabel = `${MOIS[month - 1]} ${year}`;
+    const ca = expeditions.chiffre_affaires_client;
+    const agences = expeditions.part_agences_depart + expeditions.part_agences_arrivee;
+    const livreurs = expeditions.part_livreurs_depart + expeditions.part_livreurs_arrivee;
 
-    createPDFHeader(doc, {
-      title: 'BILAN COMPTABLE MENSUEL',
-      subtitle: periodeLabel,
-      period: periodeLabel,
-      metadata1: `${expeditions.count} EXPEDITIONS`,
+    const ctx = await startReport({
+      title: 'Bilan mensuel',
+      subtitle: `${periodeLabel} · Expéditions et abonnement marketplace`,
+      meta: [
+        { label: 'Période', value: periodeLabel },
+        { label: 'Expéditions', value: String(expeditions.count) },
+      ],
     });
 
-    createSummaryCards(doc, [
-      { title: 'CA CLIENT (EXPEDITIONS)', value: `${formatPDFNumber(expeditions.chiffre_affaires_client)} ${getCurrencyLabel()}`, colorClass: 'text-slate-900' },
-      { title: 'BENEFICE EXPEDITIONS', value: `${formatPDFNumber(expeditions.benefice_backoffice)} ${getCurrencyLabel()}`, colorClass: 'text-emerald-600' },
-      { title: 'BENEFICE ABONNEMENT', value: `${formatPDFNumber(abonnement.benefice_backoffice)} ${getCurrencyLabel()}`, colorClass: 'text-orange-600' },
-      { title: 'BENEFICE TOTAL', value: `${formatPDFNumber(beneficeTotal)} ${getCurrencyLabel()}`, colorClass: 'text-purple-600' },
+    drawKpis(ctx, [
+      { label: 'Bénéfice total', value: formatPDFNumber(beneficeTotal), devise, highlight: true, sub: 'Expéditions + abonnement' },
+      { label: 'CA client', value: formatPDFNumber(ca), devise, sub: `${expeditions.count} expédition${expeditions.count > 1 ? 's' : ''}` },
+      { label: 'Bénéfice expéditions', value: formatPDFNumber(expeditions.benefice_backoffice), devise, color: PDF_COLORS.backoffice, sub: `${formatPDFPercent(expeditions.benefice_backoffice, ca)} du CA` },
+      { label: 'Bénéfice abonnement', value: formatPDFNumber(abonnement.benefice_backoffice), devise, color: PDF_COLORS.violet, sub: `${abonnement.count_paiements_valides} paiement${abonnement.count_paiements_valides > 1 ? 's' : ''} validé${abonnement.count_paiements_valides > 1 ? 's' : ''}` },
     ]);
 
-    createPDFFooter(doc, { company: 'Tour Shop', pageNumber: '1', totalPages: '1' });
+    drawSectionTitle(ctx, 'Répartition du CA client');
+    drawBreakdown(ctx, {
+      total: ca,
+      devise,
+      segments: [
+        { label: 'Backoffice', value: expeditions.benefice_backoffice, color: PDF_COLORS.backoffice },
+        { label: 'Agences', value: agences, color: PDF_COLORS.agences },
+        { label: 'Livreurs', value: livreurs, color: PDF_COLORS.livreurs },
+      ],
+    });
 
-    doc.save(`Bilan_${MOIS[month - 1]}_${year}.pdf`);
+    const groupe = (label) => [{ content: label, colSpan: 3, styles: { fontStyle: 'bold', fillColor: PDF_COLORS.line, fontSize: 7 } }];
+    const ligne = (label, value, part = '') => [label, part, formatPDFNumber(value)];
+    drawSectionTitle(ctx, 'Détail');
+    drawTable(ctx, {
+      head: [['Poste', { content: 'Part du CA', styles: { halign: 'right' } }, { content: `Montant (${devise})`, styles: { halign: 'right' } }]],
+      body: [
+        groupe('EXPÉDITIONS'),
+        ligne("Chiffre d'affaires client", ca),
+        ligne('Part agences de départ', expeditions.part_agences_depart, formatPDFPercent(expeditions.part_agences_depart, ca)),
+        ligne("Part agences d'arrivée", expeditions.part_agences_arrivee, formatPDFPercent(expeditions.part_agences_arrivee, ca)),
+        ligne('Part livreurs de départ', expeditions.part_livreurs_depart, formatPDFPercent(expeditions.part_livreurs_depart, ca)),
+        ligne("Part livreurs d'arrivée", expeditions.part_livreurs_arrivee, formatPDFPercent(expeditions.part_livreurs_arrivee, ca)),
+        ligne('Bénéfice backoffice', expeditions.benefice_backoffice, formatPDFPercent(expeditions.benefice_backoffice, ca)),
+        groupe('MARKETPLACE · ABONNEMENT'),
+        [`Paiements validés : ${abonnement.count_paiements_valides}`, '', ''],
+        ligne('Bénéfice abonnement', abonnement.benefice_backoffice),
+      ],
+      foot: [['BÉNÉFICE TOTAL DU MOIS', '', { content: formatPDFNumber(beneficeTotal), styles: { halign: 'right' } }]],
+      alternateRowStyles: {},
+      columnStyles: {
+        1: { cellWidth: 30, halign: 'right', textColor: PDF_COLORS.muted },
+        2: { cellWidth: 45, halign: 'right', fontStyle: 'bold' },
+      },
+    });
+
+    drawNote(ctx, 'Le backoffice ne perçoit aucune commission sur les ventes marketplace elles-mêmes : seul l\'abonnement périodique payé par les vendeurs et les livreurs constitue un revenu.');
+
+    finishReport(ctx, `Bilan_${pdfFileSlug(periodeLabel)}`);
   };
 
   return (

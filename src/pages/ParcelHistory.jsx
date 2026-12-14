@@ -7,6 +7,7 @@ import { ROUTES } from '../routes';
 import Modal from '../components/common/Modal';
 import useHasPermission from '../hooks/useHasPermission';
 import { getCurrencyLabel } from '../utils/format';
+import { expeditionMatchesSearch } from '../utils/normalizeSearch';
 import {
     Package,
     Search,
@@ -155,7 +156,7 @@ const ParcelHistory = () => {
             const searchStr = searchTerm.toLowerCase();
             return (
                 parcel.code_colis?.toLowerCase().includes(searchStr) ||
-                parcel.expedition?.reference?.toLowerCase().includes(searchStr) ||
+                expeditionMatchesSearch(parcel.expedition, searchStr) ||
                 parcel.designation?.toLowerCase().includes(searchStr) ||
                 parcel.expedition?.pays_destination?.toLowerCase().includes(searchStr)
             );
@@ -242,7 +243,7 @@ const ParcelHistory = () => {
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-slate-900 transition-colors" />
                     <input
                         type="text"
-                        placeholder="Rechercher (Code, Expédition, Pays...)"
+                        placeholder="Code colis, référence, expéditeur, destinataire..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/5 focus:border-slate-900 transition-all text-sm placeholder:text-slate-400"

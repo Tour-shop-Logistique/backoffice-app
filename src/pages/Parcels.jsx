@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { fetchParcels, updateExpeditionInfo, confirmExpeditionDepart, controlParcels, blockParcels, assignParcels } from '../redux/slices/parcelSlice';
 import { getCurrencyLabel } from '../utils/format';
+import { expeditionMatchesSearch } from '../utils/normalizeSearch';
 import { fetchAgencesByCountry } from '../redux/slices/agenceSlice';
 import { showNotification } from "../redux/slices/uiSlice";
 import { ROUTES } from '../routes';
@@ -317,7 +318,7 @@ const Parcels = () => {
       const searchStr = searchTerm.toLowerCase();
       return (
         parcel.code_colis?.toLowerCase().includes(searchStr) ||
-        parcel.expedition?.reference?.toLowerCase().includes(searchStr) ||
+        expeditionMatchesSearch(parcel.expedition, searchStr) ||
         parcel.designation?.toLowerCase().includes(searchStr) ||
         parcel.expedition?.pays_destination?.toLowerCase().includes(searchStr)
       );
@@ -469,7 +470,7 @@ const Parcels = () => {
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-slate-900 transition-colors" />
           <input
             type="text"
-            placeholder="Rechercher un colis à contrôler..."
+            placeholder="Code colis, référence, expéditeur, destinataire..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 md:pl-12 pr-3 md:pr-4 py-2.5 md:py-3 bg-white border border-slate-200 rounded-lg shadow-sm focus:outline-none focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 transition-all text-sm placeholder:text-slate-400 text-black"

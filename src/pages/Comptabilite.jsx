@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchAccountingData, setAccountingFilters } from '../redux/slices/parcelSlice';
 import { getCurrencyLabel } from '../utils/format';
+import { expeditionMatchesSearch } from '../utils/normalizeSearch';
 import Tabs from '../components/common/Tabs';
 import {
   DollarSign,
@@ -41,7 +42,7 @@ import StatCard from '../components/agence/StatCard';
 import BilanMensuel from '../components/comptabilite/BilanMensuel';
 import FluxAgences from '../components/comptabilite/FluxAgences';
 import { getExpeditionStatusLabel, getStatusStyles } from '../utils/statusTranslations';
-import { createPDFHeader, createPDFFooter, createSummaryCards, formatPDFNumber, cleanPDFText } from '../utils/pdfHelper';
+import { generateComptabilitePDF } from '../utils/comptabilitePdf';
 
 const Comptabilite = () => {
   const dispatch = useDispatch();
@@ -96,8 +97,7 @@ const Comptabilite = () => {
     if (!searchTerm) return result;
     const s = searchTerm.toLowerCase();
     return result.filter(exp =>
-      exp.reference?.toLowerCase().includes(s) ||
-      exp.code_suivi_expedition?.toLowerCase().includes(s) ||
+      expeditionMatchesSearch(exp, s) ||
       exp.pays_destination?.toLowerCase().includes(s) ||
       exp.agence?.nom_agence?.toLowerCase().includes(s)
     );
@@ -138,7 +138,7 @@ const Comptabilite = () => {
         result.backoffice += (acct.backoffice_arrivee || 0); // Le backoffice d'arrivé gagne uniquement sur les frais de retard
         result.agence_arrivee += (acct.agence_arrivee || 0); // Frais de livraison
         result.livreur_arrivee += (acct.livreur_arrivee || 0); // Frais de livraison
-      } else if (filterMode === 'departure') {
+      } else if (filterMode === 'depart') {
         // Pour le filtre départs :
         // - Backoffice de départ : gagne sur frais d'emballage + montant d'expédition + frais annexes
         // - Agence de départ : gagne sur frais d'enlèvement + frais d'emballage + montant d'expédition
@@ -159,7 +159,7 @@ const Comptabilite = () => {
         result.today += (acct.total_client_due || 0);
         if (filterMode === 'reception') {
           result.todayBackoffice += (acct.backoffice_arrivee || 0); // Le backoffice d'arrivé gagne uniquement sur les frais de retard aujourd'hui
-        } else if (filterMode === 'departure') {
+        } else if (filterMode === 'depart') {
           result.todayBackoffice += (acct.backoffice_depart || 0);
         } else {
           result.todayBackoffice += (acct.backoffice_depart || 0) + (acct.backoffice_arrivee || 0);
@@ -188,90 +188,14 @@ const Comptabilite = () => {
 
   // Plus besoin de fonctions pour le modal - les dates sont gérées directement
 
-  const handleDownloadPDF = async () => {
-    const { jsPDF } = await import('jspdf');
-    const { default: autoTable } = await import('jspdf-autotable');
-    const doc = new jsPDF();
-    const modeLabel = filterMode === 'depart' ? 'DEPARTS' : filterMode === 'reception' ? 'ARRIVEES' : 'TOUTES AGENCES';
-    const period = `du ${format(new Date(dateDebut), 'dd/MM/yyyy')} au ${format(new Date(dateFin), 'dd/MM/yyyy')}`;
-
-    // En-tête uniformisé
-    createPDFHeader(doc, {
-      title: "RAPPORT COMPTABILITE",
-      subtitle: modeLabel,
-      period: period,
-      country: paysBackoffice || 'N/A',
-      metadata1: `VOLUME: ${filteredItems.length} EXPEDITIONS`
-    });
-
-    // Cartes de synthèse inspirées du design Historique
-    createSummaryCards(doc, [
-      { title: "CA ATTENDU (DÛ)", value: `${formatPDFNumber(totals.total)} ${getCurrencyLabel()}`, colorClass: "text-slate-900" },
-      { title: "PART BACKOFFICE", value: `${formatPDFNumber(totals.backoffice)} ${getCurrencyLabel()}`, colorClass: "text-emerald-600" },
-      { title: "PART AGENCES", value: `${formatPDFNumber(totals.agence_depart + totals.agence_arrivee)} ${getCurrencyLabel()}`, colorClass: "text-orange-600" },
-      { title: "VOL. EXPEDITIONS", value: filteredItems.length.toString(), colorClass: "text-purple-600" }
-    ]);
-
-    // Table (Parfaite symétrie avec le tableau de l'application)
-    const tableColumn = [
-        "Expédition", 
-        "Date / Agence", 
-        "À Percevoir", 
-        "Part Backoffice", 
-        "Part Agence", 
-        "État Règlements"
-    ];
-
-    const tableRows = filteredItems.map(item => {
-        const acc = item.accounting_details || { backoffice_depart: 0, backoffice_arrivee: 0, agence_depart: 0, agence_arrivee: 0, total_client_due: 0 };
-        const statusExp = item.statut_paiement_expedition === 'paye' ? '[PAYE] Expedition' : '[NON PAYE] Expedition';
-        const statusFrais = item.statut_paiement_frais === 'paye' ? '[PAYE] Frais' : '[NON PAYE] Frais';
-        
-        return [
-            `${item.reference}\n${cleanPDFText(getExpeditionStatusLabel(item.statut_expedition))}`,
-            `${format(new Date(item.date_expedition_depart || item.created_at), 'dd/MM/yyyy')}\n${item.agence?.nom_agence || 'N/A'}`,
-            `${formatPDFNumber(acc.total_client_due)}`,
-            `${formatPDFNumber((acc.backoffice_depart || 0) + (acc.backoffice_arrivee || 0))}`,
-            `${formatPDFNumber((acc.agence_depart || 0) + (acc.agence_arrivee || 0))}`,
-            `${statusExp}\n${statusFrais}`
-        ];
-    });
-
-    autoTable(doc, {
-      head: [tableColumn],
-      body: tableRows,
-      startY: 95,
-      theme: 'grid',
-      headStyles: { 
-          fillColor: [15, 23, 42], 
-          fontSize: 7, 
-          fontStyle: 'bold', 
-          halign: 'center' 
-      },
-      bodyStyles: { 
-          fontSize: 6.5, 
-          valign: 'middle' 
-      },
-      columnStyles: {
-          2: { halign: 'right' },
-          3: { halign: 'right', fontStyle: 'bold' },
-          4: { halign: 'right' },
-          5: { halign: 'center', fontSize: 6 }
-      },
-      alternateRowStyles: { fillColor: [249, 250, 251] },
-      margin: { top: 80, left: 14, right: 14 },
-      styles: { cellPadding: 2 }
-    });
-
-    // Pied de page uniformisé
-    createPDFFooter(doc, {
-      company: 'Tour Shop',
-      pageNumber: '1',
-      totalPages: '1'
-    });
-
-    doc.save(`Rapport_Comptabilite_${modeLabel}_${dateDebut}.pdf`);
-  };
+  const handleDownloadPDF = () => generateComptabilitePDF({
+    items: filteredItems,
+    filterMode,
+    accountingScope,
+    dateDebut,
+    dateFin,
+    pays: paysBackoffice,
+  });
 
   return (
     <div className="space-y-4 pb-6 md:space-y-6 md:pb-12 font-sans">
@@ -370,7 +294,7 @@ const Comptabilite = () => {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                 <input
                   type="text"
-                  placeholder="Rechercher par référence, agence ou pays..."
+                  placeholder="Référence, expéditeur, destinataire, agence..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/5 focus:border-slate-900 text-sm font-medium transition-all shadow-sm"
@@ -487,7 +411,7 @@ const Comptabilite = () => {
                   if (filterMode === 'reception') {
                     // Pour les arrivés, le backoffice d'arrivé perçoit uniquement les frais de retard
                     boNet = acc.backoffice_arrivee || 0;
-                  } else if (filterMode === 'departure') {
+                  } else if (filterMode === 'depart') {
                     // Pour les départs, le backoffice de départ perçoit sa part
                     boNet = acc.backoffice_depart || 0;
                   } else {
@@ -499,7 +423,7 @@ const Comptabilite = () => {
                   let agencyPart;
                   if (filterMode === 'reception') {
                     agencyPart = acc.agence_arrivee || 0;
-                  } else if (filterMode === 'departure') {
+                  } else if (filterMode === 'depart') {
                     agencyPart = acc.agence_depart || 0;
                   } else {
                     agencyPart = (acc.agence_depart || 0) + (acc.agence_arrivee || 0);
