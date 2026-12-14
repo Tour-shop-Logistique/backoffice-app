@@ -27,6 +27,7 @@ import {
     Info,
     ShieldCheck
 } from "lucide-react";
+import ColisPhoto from '../components/common/ColisPhoto';
 
 /**
  * ParcelHistory (Historique des Colis)
@@ -465,9 +466,10 @@ const ParcelHistory = () => {
                                                     <tr key={parcel.id} className="hover:bg-slate-50/50 transition-colors group">
                                                         <td className="px-6 py-3 pl-10">
                                                             <div className="flex items-center gap-3">
+                                                                {parcel.photo_url ? <ColisPhoto colis={parcel} size="sm" /> : (
                                                                 <div className="h-10 w-10 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg flex items-center justify-center group-hover:scale-110 transition-all duration-300">
                                                                     <TypeIcon size={18} />
-                                                                </div>
+                                                                </div>)}
                                                                 <div>
                                                                     <span className="block font-semibold text-slate-900 text-sm">{parcel.code_colis}</span>
                                                                     <span className="text-xs font-bold text-slate-500 uppercase">{parcel.designation || 'Sans désignation'}</span>
@@ -600,9 +602,10 @@ const ParcelHistory = () => {
                                                 <div key={parcel.id} className="p-4 bg-white space-y-4 active:bg-slate-50 transition-colors">
                                                     <div className="flex items-start justify-between">
                                                         <div className="flex gap-3">
+                                                            {parcel.photo_url ? <ColisPhoto colis={parcel} size="sm" /> : (
                                                             <div className="h-10 w-10 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg flex items-center justify-center shadow-sm">
                                                                 <TypeIcon size={20} />
-                                                            </div>
+                                                            </div>)}
                                                             <div>
                                                                 <p className="font-bold text-slate-800 text-sm">{parcel.code_colis}</p>
                                                                 <div className="flex items-center gap-1 mt-1">

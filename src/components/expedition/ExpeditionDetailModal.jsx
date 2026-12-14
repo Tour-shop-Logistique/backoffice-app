@@ -16,6 +16,7 @@ import Modal from '../common/Modal';
 import { getExpeditionStatusLabel, getStatusStyles } from '../../utils/statusTranslations';
 import { getCurrencyLabel } from '../../utils/format';
 import ConvertedAmount from '../common/ConvertedAmount';
+import ColisPhoto from '../common/ColisPhoto';
 
 const PREUVE_OBJETS = {
     montant_expedition: "Montant de l'expédition",
@@ -392,6 +393,41 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifier
                         </div>
                     </div>
                 </div>
+
+                {/* Colis */}
+                {Array.isArray(selectedExpedition.colis) && selectedExpedition.colis.length > 0 && (
+                    <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Colis</p>
+                            <span className="text-xs text-slate-400">{selectedExpedition.colis.length} colis</span>
+                        </div>
+                        <ul className="divide-y divide-slate-100">
+                            {selectedExpedition.colis.map((c, i) => (
+                                <li key={c.id || i} className="flex items-center gap-3 px-4 py-2.5">
+                                    {c.photo_url ? (
+                                        <ColisPhoto colis={c} size="md" />
+                                    ) : (
+                                        <div className="w-14 h-14 shrink-0 rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-[10px] text-slate-400 text-center leading-tight">Pas de photo</div>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-semibold text-slate-800 truncate">{c.code_colis || `Colis ${i + 1}`}</p>
+                                        <p className="text-xs text-slate-500 truncate">
+                                            {[c.designation, c.category?.nom].filter(Boolean).join(' · ') || '—'}
+                                        </p>
+                                        {Array.isArray(c.articles) && c.articles.length > 0 && (
+                                            <p className="text-[11px] text-slate-400 truncate">
+                                                {c.articles.map((a) => (typeof a === 'string' ? a : a?.designation)).filter(Boolean).join(', ')}
+                                            </p>
+                                        )}
+                                    </div>
+                                    {c.poids != null && (
+                                        <span className="shrink-0 text-xs font-semibold text-slate-600 tabular-nums">{c.poids} kg</span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
 
                 {/* Actions backoffice */}
                 {(onModifierContact || (onValiderAnnulation && selectedExpedition.demande_annulation_statut === 'en_attente')) && (

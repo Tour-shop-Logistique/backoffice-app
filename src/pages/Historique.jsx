@@ -28,6 +28,7 @@ import Modal from '../components/common/Modal';
 import ConvertedAmount from '../components/common/ConvertedAmount';
 import ViewDetailsButton from '../components/common/ViewDetailsButton';
 import ExpeditionDetailModal from '../components/expedition/ExpeditionDetailModal';
+import ColisPhoto from '../components/common/ColisPhoto';
 import StatCard from '../components/agence/StatCard';
 import { getExpeditionStatusLabel, getStatusStyles } from '../utils/statusTranslations';
 import { PDF_COLORS, formatPDFNumber, pdfFileSlug, startReport, drawKpis, drawTable, finishReport } from '../utils/pdfHelper';
@@ -604,7 +605,7 @@ const Historique = () => {
                           }`}
                         >
                           <span className={isMatch ? 'text-blue-300' : 'text-slate-400'}>↳</span>
-                          <Package size={12} className="shrink-0" />
+                          {c.photo_url ? <ColisPhoto colis={c} size="xs" /> : <Package size={12} className="shrink-0" />}
                           <span className="font-semibold">{c.code_colis}</span>
                           {c.designation && <span className="font-normal">· {c.designation}</span>}
                         </div>

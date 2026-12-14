@@ -34,6 +34,7 @@ import {
     History,
     Layers
 } from 'lucide-react';
+import ColisPhoto from '../components/common/ColisPhoto';
 
 // Statuts à partir desquels l'expédition a effectivement quitté son pays de
 // départ (confirmé par le backoffice de départ) — miroir de
@@ -327,9 +328,10 @@ const ParcelControl = () => {
             <div className="bg-gradient-to-br from-white to-indigo-50/60 border border-slate-200 border-t-4 border-t-indigo-500 rounded-lg shadow-sm overflow-hidden">
                 <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200/70">
                     <div className="md:col-span-7 p-6 flex items-center gap-5">
+                        {currentParcel.photo_url ? <ColisPhoto colis={currentParcel} size="lg" /> : (
                         <div className="w-12 h-12 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600 border border-indigo-200 shrink-0">
                             <Tag size={24} />
-                        </div>
+                        </div>)}
                         <div>
                             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Désignation du Colis</p>
                             <h2 className="text-xl md:text-2xl font-bold text-slate-900 uppercase leading-tight">{currentParcel.designation || 'Non spécifié'}</h2>

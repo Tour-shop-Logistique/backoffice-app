@@ -29,6 +29,7 @@ import {
   Info,
   Building2,
 } from "lucide-react";
+import ColisPhoto from '../components/common/ColisPhoto';
 
 /**
  * Parcels (Gestion Colis) - Real data integration
@@ -669,9 +670,10 @@ const Parcels = () => {
                             </td>
                             <td className="px-6 py-3">
                               <div className="flex items-center gap-3">
+                                {parcel.photo_url ? <ColisPhoto colis={parcel} size="sm" /> : (
                                 <div className="h-10 w-10 bg-slate-100 text-slate-500 rounded-lg flex items-center justify-center border border-slate-200 group-hover:bg-white group-hover:scale-110 transition-all duration-300">
                                   <TypeIcon size={24} />
-                                </div>
+                                </div>)}
                                 <div>
                                   <div className="flex items-center gap-2">
                                     <span className="block font-bold text-slate-900 text-base">{parcel.code_colis}</span>
@@ -804,6 +806,7 @@ const Parcels = () => {
                                   className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer disabled:opacity-30"
                                 />
                               </div>
+                              <ColisPhoto colis={parcel} size="sm" />
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
                                   <p className="font-bold text-slate-800 text-sm truncate">{parcel.code_colis}</p>

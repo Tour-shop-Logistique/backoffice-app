@@ -26,6 +26,7 @@ import {
     AlertCircle,
     Check,
 } from 'lucide-react';
+import ColisPhoto from '../components/common/ColisPhoto';
 
 // Statuts à partir desquels l'expédition a effectivement quitté son pays de
 // départ (confirmé par le backoffice de départ) — miroir de
@@ -504,9 +505,10 @@ const IncomingParcels = () => {
                                                     </td>
                                                     <td className="px-6 py-3">
                                                         <div className="flex items-center gap-3">
+                                                            {parcel.photo_url ? <ColisPhoto colis={parcel} size="sm" /> : (
                                                             <div className="h-10 w-10 bg-slate-100 text-slate-500 rounded-lg flex items-center justify-center border border-slate-200 group-hover:bg-white group-hover:scale-110 transition-all duration-300">
                                                                 <TypeIcon size={18} />
-                                                            </div>
+                                                            </div>)}
                                                             <div className="min-w-0">
                                                                 <div className="flex items-center gap-2">
                                                                     <span className="block font-semibold text-slate-900 text-sm">{parcel.code_colis}</span>
@@ -645,6 +647,7 @@ const IncomingParcels = () => {
                                                                         className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                                                     />
                                                                 </div>
+                                                                <ColisPhoto colis={parcel} size="sm" />
                                                                 <div className="min-w-0 flex-1">
                                                                     <div className="flex items-center gap-2">
                                                                         <p className="font-bold text-slate-800 text-sm truncate">{parcel.code_colis}</p>
