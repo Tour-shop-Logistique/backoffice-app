@@ -9,6 +9,8 @@ import {
     Wallet,
     ReceiptText,
     ExternalLink,
+    Pencil,
+    AlertTriangle,
 } from 'lucide-react';
 import Modal from '../common/Modal';
 import { getExpeditionStatusLabel, getStatusStyles } from '../../utils/statusTranslations';
@@ -39,7 +41,7 @@ const PREUVE_BADGES = {
     rejetee: { label: 'Rejetée', className: 'bg-rose-50 text-rose-700 border-rose-200' },
 };
 
-const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition }) => {
+const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifierContact, onValiderAnnulation }) => {
     if (!selectedExpedition) return null;
 
     // Tous les montants de cette expédition sont exprimés dans sa propre
@@ -390,6 +392,47 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition }) => {
                         </div>
                     </div>
                 </div>
+
+                {/* Actions backoffice */}
+                {(onModifierContact || (onValiderAnnulation && selectedExpedition.demande_annulation_statut === 'en_attente')) && (
+                    <div className="bg-white rounded-lg border border-slate-200 p-4 space-y-3">
+                        <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Actions</p>
+
+                        {selectedExpedition.demande_annulation_statut === 'en_attente' && onValiderAnnulation && (
+                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 space-y-2">
+                                <div className="flex items-center gap-2">
+                                    <AlertTriangle size={14} className="text-orange-600 shrink-0" />
+                                    <span className="text-sm font-semibold text-orange-800">
+                                        Demande d'annulation ({selectedExpedition.demande_annulation_par === 'client' ? 'Client' : 'Agence'})
+                                    </span>
+                                </div>
+                                {selectedExpedition.demande_annulation_motif && (
+                                    <p className="text-xs text-orange-700 pl-5">Motif : {selectedExpedition.demande_annulation_motif}</p>
+                                )}
+                                <div className="flex gap-2 pl-5">
+                                    <button
+                                        onClick={() => onValiderAnnulation('rejeter')}
+                                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                                    >Rejeter</button>
+                                    <button
+                                        onClick={() => onValiderAnnulation('accepter')}
+                                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors"
+                                    >Accepter l'annulation</button>
+                                </div>
+                            </div>
+                        )}
+
+                        {onModifierContact && !['annulee', 'livree'].includes(selectedExpedition.statut_expedition) && (
+                            <button
+                                onClick={onModifierContact}
+                                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors"
+                            >
+                                <Pencil size={14} className="text-slate-400" />
+                                Modifier les contacts (expéditeur / destinataire)
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
         </Modal>
     );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '../routes';
@@ -31,6 +31,7 @@ import ExpeditionDetailModal from '../components/expedition/ExpeditionDetailModa
 import StatCard from '../components/agence/StatCard';
 import { getExpeditionStatusLabel, getStatusStyles } from '../utils/statusTranslations';
 import { PDF_COLORS, formatPDFNumber, pdfFileSlug, startReport, drawKpis, drawTable, finishReport } from '../utils/pdfHelper';
+import api from '../services/api';
 
 const Historique = () => {
   const dispatch = useDispatch();
@@ -79,6 +80,59 @@ const Historique = () => {
     if (page < 1 || page > (expeditionsMeta?.last_page ?? 1)) return;
     setCurrentPage(page);
   };
+
+  // Modifier contact
+  const [isModifierContactOpen, setIsModifierContactOpen] = useState(false);
+  const [contactForm, setContactForm] = useState({ type: 'expediteur', nom_prenom: '', telephone: '', email: '' });
+  const [isSavingContact, setIsSavingContact] = useState(false);
+
+  const handleOpenModifierContact = useCallback(() => {
+    if (!selectedExpedition) return;
+    const src = selectedExpedition.expediteur || {};
+    setContactForm({ type: 'expediteur', nom_prenom: src.nom_prenom || '', telephone: src.telephone || '', email: src.email || '' });
+    setIsModifierContactOpen(true);
+  }, [selectedExpedition]);
+
+  const handleSwitchContactType = (type) => {
+    if (!selectedExpedition) return;
+    const src = type === 'expediteur' ? (selectedExpedition.expediteur || {}) : (selectedExpedition.destinataire || {});
+    setContactForm({ type, nom_prenom: src.nom_prenom || '', telephone: src.telephone || '', email: src.email || '' });
+  };
+
+  const handleSaveContact = async () => {
+    if (!selectedExpedition) return;
+    setIsSavingContact(true);
+    try {
+      const payload = { [contactForm.type]: { nom_prenom: contactForm.nom_prenom, telephone: contactForm.telephone, email: contactForm.email || null } };
+      const response = await api.put(`/backoffice/expedition/${selectedExpedition.id}/modifier-contact`, payload);
+      if (response.data?.success) {
+        await loadExpeditions(currentPage);
+        setIsModifierContactOpen(false);
+      }
+    } catch (err) {
+      console.error('Erreur modification contact:', err);
+    } finally {
+      setIsSavingContact(false);
+    }
+  };
+
+  // Valider annulation
+  const [isValidatingAnnulation, setIsValidatingAnnulation] = useState(false);
+
+  const handleValiderAnnulation = useCallback(async (action) => {
+    if (!selectedExpedition) return;
+    setIsValidatingAnnulation(true);
+    try {
+      await api.put(`/backoffice/expedition/${selectedExpedition.id}/valider-annulation`, { action });
+      await loadExpeditions(currentPage);
+      setSelectedExpedition(null);
+    } catch (err) {
+      console.error('Erreur validation annulation:', err);
+    } finally {
+      setIsValidatingAnnulation(false);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedExpedition, currentPage]);
 
   // Filtrer les expéditions selon le terme de recherche ET le mode (Toutes / Départs / Arrivées)
   const filteredExpeditions = useMemo(() => {
@@ -626,7 +680,59 @@ const Historique = () => {
         isOpen={!!selectedExpedition}
         onClose={() => setSelectedExpedition(null)}
         selectedExpedition={selectedExpedition}
+        onModifierContact={handleOpenModifierContact}
+        onValiderAnnulation={!isValidatingAnnulation ? handleValiderAnnulation : undefined}
       />
+
+      {/* Modal modifier contact */}
+      {isModifierContactOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Modifier le contact</h3>
+            <div className="flex gap-2">
+              {['expediteur', 'destinataire'].map((t) => (
+                <button key={t}
+                  onClick={() => handleSwitchContactType(t)}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${contactForm.type === t ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                >
+                  {t === 'expediteur' ? 'Expéditeur' : 'Destinataire'}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Nom & Prénom</label>
+                <input type="text" value={contactForm.nom_prenom}
+                  onChange={(e) => setContactForm(f => ({ ...f, nom_prenom: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Téléphone</label>
+                <input type="text" value={contactForm.telephone}
+                  onChange={(e) => setContactForm(f => ({ ...f, telephone: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Email (optionnel)</label>
+                <input type="email" value={contactForm.email}
+                  onChange={(e) => setContactForm(f => ({ ...f, email: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => setIsModifierContactOpen(false)}
+                className="flex-1 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50"
+              >Annuler</button>
+              <button onClick={handleSaveContact} disabled={isSavingContact || !contactForm.nom_prenom || !contactForm.telephone}
+                className="flex-1 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >{isSavingContact ? 'Enregistrement...' : 'Enregistrer'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
