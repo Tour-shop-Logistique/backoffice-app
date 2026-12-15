@@ -602,7 +602,7 @@ const TarifsEnlevementRates = () => {
             </div>
 
             <div className="bg-white rounded-lg md:rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                {(isLoading || isLoadingCommunes) && communesFiltrees.length === 0 ? (
+                {(isLoading || isLoadingCommunes) ? (
                     <div className="flex flex-col items-center justify-center py-20 px-6">
                         <Loader2 className="h-10 w-10 text-slate-900 animate-spin mb-3" />
                         <p className="text-slate-500 text-sm font-medium">Chargement...</p>
