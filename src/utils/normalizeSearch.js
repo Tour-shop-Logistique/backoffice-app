@@ -28,6 +28,7 @@ export function expeditionMatchesSearch(exp, search) {
     exp.code_suivi_expedition,
     party('expediteur', 'nom_prenom'),
     party('destinataire', 'nom_prenom'),
+    ...(Array.isArray(exp.colis) ? exp.colis.map((c) => c.code_colis) : []),
   ];
   const phones = [party('expediteur', 'telephone'), party('destinataire', 'telephone')];
   return (
