@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import CameraCapture from '../common/CameraCapture';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   ArrowDownLeft,
@@ -37,6 +38,8 @@ const FluxAgences = () => {
 
   const [filtreStatut, setFiltreStatut] = useState('');
   const [reglement, setReglement] = useState(null);
+  const [cameraOuverte, setCameraOuverte] = useState(false);
+  const fermerCamera = useCallback(() => setCameraOuverte(false), []);
 
   useEffect(() => {
     dispatch(fetchFluxFinanciers(filtreStatut ? { statut: filtreStatut } : {}));
@@ -183,11 +186,36 @@ const FluxAgences = () => {
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-1.5">
                 Preuve (optionnel)
               </label>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/jpg,image/webp"
-                onChange={(e) => setReglement((p) => ({ ...p, photo: e.target.files?.[0] || null }))}
-                className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-violet-50 file:text-violet-600 hover:file:bg-violet-100 file:cursor-pointer"
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/jpg,image/webp"
+                  onChange={(e) => setReglement((p) => ({ ...p, photo: e.target.files?.[0] || null }))}
+                  className="flex-1 min-w-0 text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-violet-50 file:text-violet-600 hover:file:bg-violet-100 file:cursor-pointer"
+                />
+                {navigator.mediaDevices?.getUserMedia && (
+                  <button
+                    type="button"
+                    onClick={() => setCameraOuverte(true)}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-violet-50 text-violet-600 hover:bg-violet-100"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Webcam
+                  </button>
+                )}
+              </div>
+              {reglement.photo && (
+                <p className="mt-1 text-[11px] text-violet-600 truncate">Photo : {reglement.photo.name}</p>
+              )}
+              <CameraCapture
+                open={cameraOuverte}
+                onClose={fermerCamera}
+                onCapture={(file) => setReglement((p) => (p ? { ...p, photo: file } : p))}
+                title="Preuve de règlement"
+                fileName="preuve-reglement"
               />
             </div>
           </div>
