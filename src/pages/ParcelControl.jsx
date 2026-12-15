@@ -32,7 +32,11 @@ import {
     Clock,
     PackageCheck,
     History,
-    Layers
+    Layers,
+    Mail,
+    Home,
+    MessageCircle,
+    Briefcase,
 } from 'lucide-react';
 import ColisPhoto from '../components/common/ColisPhoto';
 
@@ -406,12 +410,21 @@ const ParcelControl = () => {
                                 </div>
                                 <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wide">Expéditeur</h4>
                             </div>
-                            <div className="space-y-4">
+                            <div className="space-y-3">
                                 <div>
                                     <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Nom complet</p>
                                     <p className="text-base font-bold text-slate-900">{currentParcel.expedition?.expediteur?.nom_prenom}</p>
                                 </div>
-                                <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+                                {currentParcel.expedition?.expediteur?.societe && (
+                                    <div className="flex items-start gap-2">
+                                        <Briefcase size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                        <div>
+                                            <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Société</p>
+                                            <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.expediteur.societe}</p>
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100">
                                     <div className="flex items-start gap-2">
                                         <Phone size={14} className="text-slate-300 mt-0.5 shrink-0" />
                                         <div>
@@ -419,6 +432,24 @@ const ParcelControl = () => {
                                             <p className="text-sm font-bold text-slate-700">{currentParcel.expedition?.expediteur?.telephone}</p>
                                         </div>
                                     </div>
+                                    {currentParcel.expedition?.expediteur?.whatsapp_number && (
+                                        <div className="flex items-start gap-2">
+                                            <MessageCircle size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">WhatsApp</p>
+                                                <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.expediteur.whatsapp_number}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {currentParcel.expedition?.expediteur?.email && (
+                                        <div className="flex items-start gap-2">
+                                            <Mail size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Email</p>
+                                                <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.expediteur.email}</p>
+                                            </div>
+                                        </div>
+                                    )}
                                     <div className="flex items-start gap-2">
                                         <MapPin size={14} className="text-slate-300 mt-0.5 shrink-0" />
                                         <div>
@@ -426,7 +457,38 @@ const ParcelControl = () => {
                                             <p className="text-sm font-bold text-slate-700">{currentParcel.expedition?.expediteur?.ville}, {currentParcel.expedition?.pays_depart}</p>
                                         </div>
                                     </div>
+                                    {currentParcel.expedition?.expediteur?.adresse && (
+                                        <div className="flex items-start gap-2">
+                                            <Home size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Adresse</p>
+                                                <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.expediteur.adresse}{currentParcel.expedition.expediteur.quartier ? `, ${currentParcel.expedition.expediteur.quartier}` : ''}{currentParcel.expedition.expediteur.code_postal ? ` ${currentParcel.expedition.expediteur.code_postal}` : ''}</p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
+                                {(currentParcel.expedition?.expediteur?.numero_piece_identite) && (
+                                    <div className="pt-3 border-t border-slate-100">
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="flex items-start gap-2">
+                                                <CreditCard size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                                <div>
+                                                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Pièce d'identité</p>
+                                                    <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.expediteur.numero_piece_identite}</p>
+                                                </div>
+                                            </div>
+                                            {currentParcel.expedition?.expediteur?.date_expiration_piece_identite && (
+                                                <div className="flex items-start gap-2">
+                                                    <Calendar size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                                    <div>
+                                                        <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Expiration</p>
+                                                        <p className="text-sm font-bold text-slate-700">{new Date(currentParcel.expedition.expediteur.date_expiration_piece_identite).toLocaleDateString('fr-FR')}</p>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -437,12 +499,21 @@ const ParcelControl = () => {
                                 </div>
                                 <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wide">Destinataire</h4>
                             </div>
-                            <div className="space-y-4">
+                            <div className="space-y-3">
                                 <div>
                                     <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Nom complet</p>
                                     <p className="text-base font-bold text-slate-900">{currentParcel.expedition?.destinataire?.nom_prenom}</p>
                                 </div>
-                                <div className="grid grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+                                {currentParcel.expedition?.destinataire?.societe && (
+                                    <div className="flex items-start gap-2">
+                                        <Briefcase size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                        <div>
+                                            <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Société</p>
+                                            <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.destinataire.societe}</p>
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100">
                                     <div className="flex items-start gap-2">
                                         <Phone size={14} className="text-slate-300 mt-0.5 shrink-0" />
                                         <div>
@@ -450,6 +521,24 @@ const ParcelControl = () => {
                                             <p className="text-sm font-bold text-slate-700">{currentParcel.expedition?.destinataire?.telephone}</p>
                                         </div>
                                     </div>
+                                    {currentParcel.expedition?.destinataire?.whatsapp_number && (
+                                        <div className="flex items-start gap-2">
+                                            <MessageCircle size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">WhatsApp</p>
+                                                <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.destinataire.whatsapp_number}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {currentParcel.expedition?.destinataire?.email && (
+                                        <div className="flex items-start gap-2">
+                                            <Mail size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Email</p>
+                                                <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.destinataire.email}</p>
+                                            </div>
+                                        </div>
+                                    )}
                                     <div className="flex items-start gap-2">
                                         <MapPin size={14} className="text-slate-300 mt-0.5 shrink-0" />
                                         <div>
@@ -457,6 +546,15 @@ const ParcelControl = () => {
                                             <p className="text-sm font-bold text-slate-700">{currentParcel.expedition?.destinataire?.ville}, {currentParcel.expedition?.pays_destination}</p>
                                         </div>
                                     </div>
+                                    {currentParcel.expedition?.destinataire?.adresse && (
+                                        <div className="flex items-start gap-2">
+                                            <Home size={14} className="text-slate-300 mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Adresse</p>
+                                                <p className="text-sm font-bold text-slate-700">{currentParcel.expedition.destinataire.adresse}{currentParcel.expedition.destinataire.quartier ? `, ${currentParcel.expedition.destinataire.quartier}` : ''}{currentParcel.expedition.destinataire.code_postal ? ` ${currentParcel.expedition.destinataire.code_postal}` : ''}</p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
