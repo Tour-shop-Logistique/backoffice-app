@@ -59,16 +59,28 @@ const Historique = () => {
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'interville' ? 'interville' : 'international');
 
   useEffect(() => {
-    loadExpeditions(currentPage);
+    loadExpeditions(currentPage, searchTerm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage]);
 
-  const loadExpeditions = async (page = 1) => {
+  // Recherche avec debounce : reset page 1 et recharge depuis le backend
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCurrentPage(1);
+      loadExpeditions(1, searchTerm);
+    }, 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm]);
+
+  const loadExpeditions = async (page = 1, search = '') => {
     if (isRefreshing || isLoadingExpeditions) return;
 
     setIsRefreshing(true);
     try {
-      await dispatch(fetchBackofficeExpeditions({ page })).unwrap();
+      const params = { page };
+      if (search && search.trim()) params.search = search.trim();
+      await dispatch(fetchBackofficeExpeditions(params)).unwrap();
       setLastUpdated(new Date());
     } catch (error) {
       console.error("Erreur lors du chargement des expéditions:", error);
@@ -155,18 +167,12 @@ const Historique = () => {
         if (!roles.includes(filterMode)) return false;
       }
 
-      // Filtre par recherche texte
-      if (!searchTerm) return true;
-      const searchLower = searchTerm.toLowerCase();
-      const colisList = Array.isArray(exp.colis) ? exp.colis : [];
-      return (
-        expeditionMatchesSearch(exp, searchLower) ||
-        exp.agence?.nom_agence?.toLowerCase().includes(searchLower) ||
-        exp.pays_destination?.toLowerCase().includes(searchLower) ||
-        colisList.some((c) => c.code_colis?.toLowerCase().includes(searchLower))
-      );
+      // La recherche texte est gérée côté backend (param search=...).
+      // On ne filtre plus en local pour ne pas masquer des résultats
+      // qui seraient sur d'autres pages.
+      return true;
     });
-  }, [expeditions, searchTerm, filterMode, activeTab]);
+  }, [expeditions, filterMode, activeTab]);
 
   // Calculer les totaux
   const totals = useMemo(() => {
