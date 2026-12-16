@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     CheckCircle2,
     Clock,
@@ -11,6 +11,8 @@ import {
     ExternalLink,
     Pencil,
     AlertTriangle,
+    X,
+    Loader2,
 } from 'lucide-react';
 import Modal from '../common/Modal';
 import { getExpeditionStatusLabel, getStatusStyles } from '../../utils/statusTranslations';
@@ -42,7 +44,26 @@ const PREUVE_BADGES = {
     rejetee: { label: 'Rejetée', className: 'bg-rose-50 text-rose-700 border-rose-200' },
 };
 
-const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifierContact, onValiderAnnulation }) => {
+const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifierContact, onSaveContact, onValiderAnnulation }) => {
+    const [editingContact, setEditingContact] = useState(null); // null | { type, nom_prenom, telephone, email }
+    const [isSaving, setIsSaving] = useState(false);
+
+    const openEdit = (type) => {
+        const src = type === 'expediteur' ? (selectedExpedition.expediteur || {}) : (selectedExpedition.destinataire || {});
+        setEditingContact({ type, nom_prenom: src.nom_prenom || '', telephone: src.telephone || '', email: src.email || '' });
+    };
+
+    const handleSave = async () => {
+        if (!onSaveContact || !editingContact) return;
+        setIsSaving(true);
+        try {
+            await onSaveContact(editingContact);
+            setEditingContact(null);
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     if (!selectedExpedition) return null;
 
     // Tous les montants de cette expédition sont exprimés dans sa propre
@@ -328,16 +349,79 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifier
                 </div>
 
                 {/* Expéditeur / Destinataire */}
+                {editingContact ? (
+                    <div className="bg-white rounded-lg border border-indigo-200 overflow-hidden">
+                        <div className="px-4 py-3 bg-indigo-50 border-b border-indigo-100 flex items-center justify-between">
+                            <div>
+                                <p className="text-xs font-bold text-indigo-700 uppercase tracking-wide">Modifier le contact</p>
+                                <p className="text-xs text-indigo-500 mt-0.5">{selectedExpedition.reference}</p>
+                            </div>
+                            <button onClick={() => setEditingContact(null)} className="p-1 rounded text-indigo-400 hover:text-indigo-600 hover:bg-indigo-100 transition-colors">
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-4">
+                            <div className="flex gap-2">
+                                {['expediteur', 'destinataire'].map((t) => (
+                                    <button key={t}
+                                        onClick={() => openEdit(t)}
+                                        className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${editingContact.type === t ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                                    >
+                                        {t === 'expediteur' ? 'Expéditeur' : 'Destinataire'}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Nom & Prénom</label>
+                                    <input type="text" value={editingContact.nom_prenom}
+                                        onChange={(e) => setEditingContact(f => ({ ...f, nom_prenom: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Téléphone</label>
+                                    <input type="text" value={editingContact.telephone}
+                                        onChange={(e) => setEditingContact(f => ({ ...f, telephone: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">Email (optionnel)</label>
+                                    <input type="email" value={editingContact.email}
+                                        onChange={(e) => setEditingContact(f => ({ ...f, email: e.target.value }))}
+                                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                    />
+                                </div>
+                            </div>
+                            <div className="flex gap-3">
+                                <button onClick={() => setEditingContact(null)}
+                                    className="flex-1 py-2 rounded-lg text-sm font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
+                                >Annuler</button>
+                                <button onClick={handleSave} disabled={isSaving || !editingContact.nom_prenom || !editingContact.telephone}
+                                    className="flex-1 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                                >
+                                    {isSaving ? <><Loader2 size={14} className="animate-spin" /> Enregistrement...</> : 'Enregistrer'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="bg-white p-4 rounded-lg border border-slate-200">
                         <div className="flex items-center gap-2.5 mb-3">
                             <div className="h-10 w-10 bg-slate-900 rounded-lg flex items-center justify-center text-white shrink-0">
                                 <ArrowLeft className="rotate-180" size={18} />
                             </div>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                                 <p className="text-sm font-bold text-slate-400 uppercase tracking-wide">Expéditeur</p>
                                 <p className="text-base font-bold text-slate-900 truncate">{selectedExpedition.expediteur?.nom_prenom}</p>
                             </div>
+                            {onSaveContact && !['annulee', 'livree'].includes(selectedExpedition.statut_expedition) && (
+                                <button onClick={() => openEdit('expediteur')} className="p-1.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors shrink-0" title="Modifier">
+                                    <Pencil size={14} />
+                                </button>
+                            )}
                         </div>
                         <div className="space-y-2 text-base text-slate-600">
                             <div className="flex items-center gap-2">
@@ -366,10 +450,15 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifier
                             <div className="h-10 w-10 bg-blue-600 rounded-lg flex items-center justify-center text-white shrink-0">
                                 <ChevronRight size={18} />
                             </div>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                                 <p className="text-sm font-bold text-slate-400 uppercase tracking-wide">Destinataire</p>
                                 <p className="text-base font-bold text-slate-900 truncate">{selectedExpedition.destinataire?.nom_prenom}</p>
                             </div>
+                            {onSaveContact && !['annulee', 'livree'].includes(selectedExpedition.statut_expedition) && (
+                                <button onClick={() => openEdit('destinataire')} className="p-1.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors shrink-0" title="Modifier">
+                                    <Pencil size={14} />
+                                </button>
+                            )}
                         </div>
                         <div className="space-y-2 text-base text-slate-600">
                             <div className="flex items-center gap-2">
@@ -393,6 +482,7 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifier
                         </div>
                     </div>
                 </div>
+                )}
 
                 {/* Colis */}
                 {Array.isArray(selectedExpedition.colis) && selectedExpedition.colis.length > 0 && (
@@ -429,44 +519,31 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifier
                     </div>
                 )}
 
-                {/* Actions backoffice */}
-                {(onModifierContact || (onValiderAnnulation && selectedExpedition.demande_annulation_statut === 'en_attente')) && (
+                {/* Actions backoffice — annulation uniquement */}
+                {(onValiderAnnulation && selectedExpedition.demande_annulation_statut === 'en_attente') && (
                     <div className="bg-white rounded-lg border border-slate-200 p-4 space-y-3">
                         <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Actions</p>
-
-                        {selectedExpedition.demande_annulation_statut === 'en_attente' && onValiderAnnulation && (
-                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 space-y-2">
-                                <div className="flex items-center gap-2">
-                                    <AlertTriangle size={14} className="text-orange-600 shrink-0" />
-                                    <span className="text-sm font-semibold text-orange-800">
-                                        Demande d'annulation ({selectedExpedition.demande_annulation_par === 'client' ? 'Client' : 'Agence'})
-                                    </span>
-                                </div>
-                                {selectedExpedition.demande_annulation_motif && (
-                                    <p className="text-xs text-orange-700 pl-5">Motif : {selectedExpedition.demande_annulation_motif}</p>
-                                )}
-                                <div className="flex gap-2 pl-5">
-                                    <button
-                                        onClick={() => onValiderAnnulation('rejeter')}
-                                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
-                                    >Rejeter</button>
-                                    <button
-                                        onClick={() => onValiderAnnulation('accepter')}
-                                        className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors"
-                                    >Accepter l'annulation</button>
-                                </div>
+                        <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 space-y-2">
+                            <div className="flex items-center gap-2">
+                                <AlertTriangle size={14} className="text-orange-600 shrink-0" />
+                                <span className="text-sm font-semibold text-orange-800">
+                                    Demande d'annulation ({selectedExpedition.demande_annulation_par === 'client' ? 'Client' : 'Agence'})
+                                </span>
                             </div>
-                        )}
-
-                        {onModifierContact && !['annulee', 'livree'].includes(selectedExpedition.statut_expedition) && (
-                            <button
-                                onClick={onModifierContact}
-                                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors"
-                            >
-                                <Pencil size={14} className="text-slate-400" />
-                                Modifier les contacts (expéditeur / destinataire)
-                            </button>
-                        )}
+                            {selectedExpedition.demande_annulation_motif && (
+                                <p className="text-xs text-orange-700 pl-5">Motif : {selectedExpedition.demande_annulation_motif}</p>
+                            )}
+                            <div className="flex gap-2 pl-5">
+                                <button
+                                    onClick={() => onValiderAnnulation('rejeter')}
+                                    className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                                >Rejeter</button>
+                                <button
+                                    onClick={() => onValiderAnnulation('accepter')}
+                                    className="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors"
+                                >Accepter l'annulation</button>
+                            </div>
+                        </div>
                     </div>
                 )}
             </div>
