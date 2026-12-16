@@ -22,7 +22,8 @@ import {
   CheckCircle,
   XCircle,
   Loader2,
-  FileDown
+  FileDown,
+  ExternalLink,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import ConvertedAmount from '../components/common/ConvertedAmount';
@@ -562,7 +563,16 @@ const Historique = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-center">
-                      <ViewDetailsButton onClick={() => setSelectedExpedition(exp)} />
+                      <div className="flex items-center justify-center gap-2">
+                        <ViewDetailsButton onClick={() => setSelectedExpedition(exp)} />
+                        <button
+                          onClick={() => navigate(ROUTES.EXPEDITION_DETAIL.replace(':id', exp.id))}
+                          className="p-1.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                          title="Ouvrir la page détail"
+                        >
+                          <ExternalLink size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   {colisList.map((c) => {
