@@ -23,7 +23,8 @@ import {
   XCircle,
   Loader2,
   FileDown,
-  ExternalLink,
+  ArrowUpRight,
+  ArrowRight,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import ConvertedAmount from '../components/common/ConvertedAmount';
@@ -502,7 +503,15 @@ const Historique = () => {
                   <tr className="hover:bg-slate-50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex flex-col gap-1">
-                        <span className="font-bold text-slate-900 text-base">📦 {exp.reference}</span>
+                        <button
+                          type="button"
+                          onClick={() => navigate(ROUTES.EXPEDITION_DETAIL.replace(':id', exp.id))}
+                          className="group/ref inline-flex items-center gap-1.5 self-start font-bold text-slate-900 text-base hover:text-indigo-600 transition-colors"
+                          title="Ouvrir la page de l'expédition"
+                        >
+                          📦 <span className="underline decoration-slate-300 decoration-dotted underline-offset-4 group-hover/ref:decoration-indigo-400 group-hover/ref:decoration-solid">{exp.reference}</span>
+                          <ArrowUpRight size={15} className="text-slate-400 group-hover/ref:text-indigo-500 transition-colors" />
+                        </button>
                         <span className="text-sm text-slate-500">
                           {exp.agence?.nom_agence || 'N/A'} · {
                             format(
@@ -564,14 +573,15 @@ const Historique = () => {
                     </td>
                     <td className="px-6 py-4 text-center">
                       <div className="flex items-center justify-center gap-2">
-                        <ViewDetailsButton onClick={() => setSelectedExpedition(exp)} />
                         <button
                           onClick={() => navigate(ROUTES.EXPEDITION_DETAIL.replace(':id', exp.id))}
-                          className="p-1.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                          title="Ouvrir la page détail"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap"
+                          title="Ouvrir la page de l'expédition"
                         >
-                          <ExternalLink size={15} />
+                          Détails
+                          <ArrowRight size={15} />
                         </button>
+                        <ViewDetailsButton onClick={() => setSelectedExpedition(exp)} title="Aperçu rapide" />
                       </div>
                     </td>
                   </tr>
