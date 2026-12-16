@@ -21,6 +21,7 @@ export const ROUTES = {
     INCOMING_PARCELS: '/incoming-parcels',
     COMPTABILITE: '/comptabilite',
     HISTORIQUE: '/historique',
+    EXPEDITION_DETAIL: '/expedition/:id',
     ANNOUNCEMENTS: '/annonces',
     MESSAGES: '/messages',
 };

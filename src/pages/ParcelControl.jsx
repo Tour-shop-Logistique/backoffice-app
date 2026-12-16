@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
+import { ROUTES } from '../routes';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchParcelByCode, clearCurrentParcel, setCurrentParcel, controlParcels, receiveParcels, blockParcels } from '../redux/slices/parcelSlice';
 import { fetchAgences } from '../redux/slices/agenceSlice';
@@ -32,6 +33,7 @@ import {
     Home,
     MessageCircle,
     Briefcase,
+    ExternalLink,
 } from 'lucide-react';
 import ColisPhoto from '../components/common/ColisPhoto';
 
@@ -506,6 +508,19 @@ const ParcelControl = () => {
                             ))}
                         </div>
                     </section>
+
+                    {exp.id && (
+                        <Link
+                            to={ROUTES.EXPEDITION_DETAIL.replace(':id', exp.id)}
+                            className="flex items-center justify-between gap-3 p-4 bg-white border border-slate-200 rounded-xl shadow-sm hover:border-indigo-300 hover:bg-indigo-50 transition-all group"
+                        >
+                            <div>
+                                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Expédition</p>
+                                <p className="text-sm font-bold text-slate-900 group-hover:text-indigo-700 transition-colors mt-0.5">{exp.reference || `#${exp.id}`}</p>
+                            </div>
+                            <ExternalLink size={16} className="text-slate-300 group-hover:text-indigo-500 shrink-0 transition-colors" />
+                        </Link>
+                    )}
                 </aside>
             </div>
 

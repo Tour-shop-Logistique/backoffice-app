@@ -57,6 +57,18 @@ export const fetchBackofficeConfig = createAsyncThunk(
   }
 );
 
+export const fetchExpeditionDetail = createAsyncThunk(
+  'backoffice/fetchExpeditionDetail',
+  async (id, { rejectWithValue }) => {
+    try {
+      const response = await api.get(`/backoffice/expedition/${id}`);
+      return response.data.expedition;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || error.message);
+    }
+  }
+);
+
 export const fetchBackofficeExpeditions = createAsyncThunk(
   'backoffice/fetchExpeditions',
   async (params = {}, { rejectWithValue }) => {

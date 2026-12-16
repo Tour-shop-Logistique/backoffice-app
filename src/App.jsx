@@ -34,6 +34,7 @@ const ParcelControl = lazy(() => import('./pages/ParcelControl'));
 const IncomingParcels = lazy(() => import('./pages/IncomingParcels'));
 const Comptabilite = lazy(() => import('./pages/Comptabilite'));
 const Historique = lazy(() => import('./pages/Historique'));
+const ExpeditionDetail = lazy(() => import('./pages/ExpeditionDetail'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Communication = lazy(() => import('./pages/Communication'));
 
@@ -155,6 +156,11 @@ function App() {
             <Route path={ROUTES.HISTORIQUE} element={
               <ProtectedRoute pageKey="historique">
                 <Historique />
+              </ProtectedRoute>
+            } />
+            <Route path={ROUTES.EXPEDITION_DETAIL} element={
+              <ProtectedRoute pageKey="historique">
+                <ExpeditionDetail />
               </ProtectedRoute>
             } />
             <Route path={ROUTES.SETTINGS} element={<Settings />} />
