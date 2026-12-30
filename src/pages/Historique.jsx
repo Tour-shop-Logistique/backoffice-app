@@ -35,6 +35,7 @@ import StatCard from '../components/agence/StatCard';
 import { getExpeditionStatusLabel, getStatusStyles } from '../utils/statusTranslations';
 import { PDF_COLORS, formatPDFNumber, pdfFileSlug, startReport, drawKpis, drawTable, finishReport } from '../utils/pdfHelper';
 import api from '../services/api';
+import toast from 'react-hot-toast';
 
 const Historique = () => {
   const dispatch = useDispatch();
@@ -109,20 +110,30 @@ const Historique = () => {
   // Valider annulation
   const [isValidatingAnnulation, setIsValidatingAnnulation] = useState(false);
 
-  const handleValiderAnnulation = useCallback(async (action) => {
-    if (!selectedExpedition) return;
+  // Une seule fonction pour les deux appels : valider/rejeter une demande, ou annuler directement.
+  const runAnnulation = useCallback(async (url, payload, successMsg) => {
+    if (!selectedExpedition || isValidatingAnnulation) return;
     setIsValidatingAnnulation(true);
     try {
-      await api.put(`/backoffice/expedition/${selectedExpedition.id}/valider-annulation`, { action });
+      await api.put(`/backoffice/expedition/${selectedExpedition.id}/${url}`, payload);
+      toast.success(successMsg);
       await loadExpeditions(currentPage);
       setSelectedExpedition(null);
     } catch (err) {
-      console.error('Erreur validation annulation:', err);
+      toast.error(err.response?.data?.message || "L'opération a échoué");
     } finally {
       setIsValidatingAnnulation(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedExpedition, currentPage]);
+  }, [selectedExpedition, currentPage, isValidatingAnnulation]);
+
+  const handleValiderAnnulation = (action, motifRejet) => runAnnulation(
+    'valider-annulation',
+    { action, ...(action === 'rejeter' ? { motif_rejet: motifRejet } : {}) },
+    action === 'valider' ? 'Annulation validée' : "Demande d'annulation rejetée",
+  );
+
+  const handleAnnuler = (motif) => runAnnulation('annuler', { motif }, 'Expédition annulée');
 
   // Filtrer les expéditions selon le terme de recherche ET le mode (Toutes / Départs / Arrivées)
   const filteredExpeditions = useMemo(() => {
@@ -679,11 +690,14 @@ const Historique = () => {
 
       {/* Modal détails */}
       <ExpeditionDetailModal
+        key={selectedExpedition?.id}
         isOpen={!!selectedExpedition}
         onClose={() => setSelectedExpedition(null)}
         selectedExpedition={selectedExpedition}
         onSaveContact={handleSaveContact}
-        onValiderAnnulation={!isValidatingAnnulation ? handleValiderAnnulation : undefined}
+        onValiderAnnulation={handleValiderAnnulation}
+        onAnnuler={handleAnnuler}
+        isAnnulationBusy={isValidatingAnnulation}
       />
     </div>
   );

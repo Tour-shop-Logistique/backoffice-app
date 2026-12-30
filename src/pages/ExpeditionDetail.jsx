@@ -13,6 +13,7 @@ import { getExpeditionStatusLabel, getStatusStyles } from '../utils/statusTransl
 import { getCurrencyLabel } from '../utils/format';
 import ConvertedAmount from '../components/common/ConvertedAmount';
 import ColisPhoto from '../components/common/ColisPhoto';
+import AnnulationActions from '../components/expedition/AnnulationActions';
 import api from '../services/api';
 
 const PREUVE_OBJETS = {
@@ -179,6 +180,27 @@ const ExpeditionDetail = () => {
         }
     };
 
+    const [isAnnulationBusy, setIsAnnulationBusy] = useState(false);
+    const runAnnulation = async (url, payload, successMsg) => {
+        if (isAnnulationBusy) return;
+        setIsAnnulationBusy(true);
+        try {
+            await api.put(`/backoffice/expedition/${expedition.id}/${url}`, payload);
+            dispatch(showNotification({ type: 'success', message: successMsg }));
+            await load();
+        } catch (err) {
+            dispatch(showNotification({ type: 'error', message: err.response?.data?.message || "L'opération a échoué." }));
+        } finally {
+            setIsAnnulationBusy(false);
+        }
+    };
+    const handleValiderAnnulation = (action, motifRejet) => runAnnulation(
+        'valider-annulation',
+        { action, ...(action === 'rejeter' ? { motif_rejet: motifRejet } : {}) },
+        action === 'valider' ? 'Annulation validée.' : "Demande d'annulation rejetée.",
+    );
+    const handleAnnuler = (motif) => runAnnulation('annuler', { motif }, 'Expédition annulée.');
+
     if (isLoading) return (
         <div className="flex flex-col items-center justify-center min-h-[60vh]">
             <Loader2 className="h-10 w-10 text-slate-900 animate-spin mb-3" strokeWidth={1.5} />
@@ -210,7 +232,7 @@ const ExpeditionDetail = () => {
     const roles = Array.isArray(expedition.backoffice_role) ? expedition.backoffice_role : [];
     const isDepart = roles.includes('depart');
     const isArrivee = roles.includes('arrivee');
-    const canEdit = !['annulee', 'livree', 'termined'].includes(expedition.statut_expedition);
+    const canEdit = !['cancelled', 'refused', 'termined'].includes(expedition.statut_expedition);
     const typeKey = String(expedition.type_expedition || '').toLowerCase();
     const colis = Array.isArray(expedition.colis) ? expedition.colis : [];
     const totalPoids = colis.reduce((s, c) => s + (Number(c.poids) || 0), 0);
@@ -455,6 +477,15 @@ const ExpeditionDetail = () => {
 
                 {/* Colonne latérale */}
                 <aside className="space-y-5">
+                    <AnnulationActions
+                        key={`${expedition.id}-${expedition.statut_expedition}-${expedition.demande_annulation_statut}`}
+                        expedition={expedition}
+                        onValider={handleValiderAnnulation}
+                        onAnnuler={handleAnnuler}
+                        busy={isAnnulationBusy}
+                        className="rounded-xl shadow-sm"
+                    />
+
                     {/* Montant */}
                     <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
                         <div className="px-5 py-3.5 border-b border-slate-100">
