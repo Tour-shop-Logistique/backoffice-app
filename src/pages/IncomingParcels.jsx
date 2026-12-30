@@ -79,7 +79,7 @@ const IncomingParcels = () => {
     };
 
     const areAllSelectedColisAssigned = () => {
-        return selectedCodes.every(code => getAgencyForColis(code));
+        return (pendingAction?.codes || []).every(code => getAgencyForColis(code));
     };
 
     const areAllPendingColisDeparted = () => {
@@ -287,6 +287,13 @@ const IncomingParcels = () => {
         ),
         [filteredParcels]
     );
+
+    // Retire de la sélection les colis qui ne sont plus réceptionnables (déjà
+    // réceptionnés, retirés de la liste par un rafraîchissement ou le temps réel).
+    useEffect(() => {
+        const ok = new Set(receptionnableParcels.map(p => p.code_colis));
+        setSelectedCodes(prev => (prev.every(c => ok.has(c)) ? prev : prev.filter(c => ok.has(c))));
+    }, [receptionnableParcels]);
 
     // Regroupement par expédition
     const groupedParcels = useMemo(() => {
