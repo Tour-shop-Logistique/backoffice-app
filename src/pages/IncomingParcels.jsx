@@ -41,6 +41,9 @@ const DEPARTED_STATUSES = [
 ];
 const hasDepartedOrigin = (statut) => DEPARTED_STATUSES.includes(statut);
 
+// Nombre de colis envoyés par requête de réception en masse.
+const RECEPTION_LOT = 40;
+
 /**
  * IncomingParcels - Réception internationale (mode=arrivee)
  */
@@ -186,7 +189,19 @@ const IncomingParcels = () => {
             // Confirmer via ce modal = réceptionner effectivement le(s) colis
             // (l'assignation seule, sans réception, se fait via le sélecteur
             // "Agence de réception" directement dans le tableau).
-            await dispatch(receiveParcels({ colis_assignments: colisAssignments })).unwrap();
+            // Par lots : une seule requête pour ~170 colis dépasse le délai serveur.
+            const entries = Object.entries(colisAssignments);
+            for (let i = 0; i < entries.length; i += RECEPTION_LOT) {
+                try {
+                    await dispatch(receiveParcels({ colis_assignments: Object.fromEntries(entries.slice(i, i + RECEPTION_LOT)) })).unwrap();
+                } catch (error) {
+                    if (i > 0) {
+                        dispatch(fetchIncomingParcels());
+                        throw new Error(`${i} colis réceptionnés sur ${entries.length}, puis échec : ${error.message || 'erreur inconnue'}. Réessayez pour les colis restants.`);
+                    }
+                    throw error;
+                }
+            }
 
             dispatch(showNotification({
                 type: 'success',
