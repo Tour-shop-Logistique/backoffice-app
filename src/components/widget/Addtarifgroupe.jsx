@@ -38,10 +38,9 @@ const Addtarifgroupe = ({
   });
   const [errors, setErrors] = useState({});
 
-  // La catégorie système "Colis Accompagnés" (is_default) n'est liée qu'au
-  // type d'expédition CA (voir CategoryProduct::DEFAULT_CATEGORY_NAME côté
-  // backend) - on ne doit jamais pouvoir y enregistrer un tarif DHD dessus.
-  const dhdCategories = categories.filter((c) => !c.is_default);
+  // Toutes les catégories sont des catégories ordinaires : l'éligibilité CA
+  // est portée par le produit (eligible_ca), pas par une catégorie système.
+  const dhdCategories = categories;
 
   // Communes d'arrivée : filtrées par le pays de destination choisi, tous
   // backoffices confondus (pas seulement celui du backoffice courant, voir

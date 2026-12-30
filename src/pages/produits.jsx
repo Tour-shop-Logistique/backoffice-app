@@ -13,7 +13,7 @@ import {
   updateProduitStatus,
 } from "../redux/slices/produitSlice"
 
-import { PlusCircle, Loader2, X, Trash2, AlertTriangle, Edit2, Save, XCircle, RefreshCw, CheckCircle2, Search, Package, Tag, Edit3, ChevronLeft, ChevronRight, Filter, ChevronDown, Check, Lock } from 'lucide-react';
+import { PlusCircle, Loader2, X, Trash2, AlertTriangle, Edit2, Save, XCircle, RefreshCw, CheckCircle2, Search, Package, Tag, Edit3, ChevronLeft, ChevronRight, Filter, ChevronDown, Check } from 'lucide-react';
 import { showNotification } from "../redux/slices/uiSlice"
 import Modal from '../components/common/Modal';
 import DeleteModal from '../components/common/DeleteModal';
@@ -21,14 +21,22 @@ import RowActions from '../components/common/RowActions';
 import ExportButton from '../components/common/ExportButton';
 import useHasPermission from '../hooks/useHasPermission';
 
-// Éligibilité par type d'expédition, configurable par produit (CA en est
-// volontairement exclu : tout produit de la catégorie système "Colis
-// Accompagnés" y est toujours éligible implicitement, jamais un choix).
+// Éligibilité par type d'expédition, configurable par produit, quelle que
+// soit sa catégorie. Tout est coché par défaut : on décoche les exclusions.
 const ELIGIBILITE_FIELDS = [
-  { key: 'eligible_ld', label: 'Éligible LD (livraison à domicile)', help: "Décochez si ce produit ne peut pas voyager en mode LD." },
-  { key: 'eligible_dhd_aerien', label: 'Éligible DHD Aérien', help: "Décochez si ce produit est interdit en soute avion (ex: matières inflammables)." },
-  { key: 'eligible_dhd_maritime', label: 'Éligible DHD Maritime', help: "Décochez si ce produit ne peut pas voyager en fret maritime." },
+  { key: 'eligible_ld', label: 'Éligible LD (livraison à domicile)', badge: 'Non éligible LD', help: "Décochez si ce produit ne peut pas voyager en mode LD." },
+  { key: 'eligible_dhd_aerien', label: 'Éligible DHD Aérien', badge: 'Non éligible DHD Aérien', help: "Décochez si ce produit est interdit en soute avion (ex: matières inflammables)." },
+  { key: 'eligible_dhd_maritime', label: 'Éligible DHD Maritime', badge: 'Non éligible DHD Maritime', help: "Décochez si ce produit ne peut pas voyager en fret maritime." },
+  { key: 'eligible_ca', label: 'Éligible CA (colis accompagné)', badge: 'Non éligible CA', help: "Décochez si ce produit ne peut pas voyager avec un accompagnateur." },
 ];
+
+const EligibiliteBadges = ({ produit }) => ELIGIBILITE_FIELDS
+  .filter(f => produit[f.key] === false)
+  .map(f => (
+    <span key={f.key} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
+      {f.badge}
+    </span>
+  ));
 
 const ELIGIBILITE_DEFAULTS = Object.fromEntries(ELIGIBILITE_FIELDS.map(f => [f.key, true]));
 
@@ -348,6 +356,7 @@ export default function Produits() {
     { header: 'Éligible LD', key: 'eligible_ld' },
     { header: 'Éligible DHD Aérien', key: 'eligible_dhd_aerien' },
     { header: 'Éligible DHD Maritime', key: 'eligible_dhd_maritime' },
+    { header: 'Éligible CA', key: 'eligible_ca' },
     { header: 'Actif', key: 'actif' },
   ], []);
 
@@ -358,6 +367,7 @@ export default function Produits() {
     eligible_ld: p.eligible_ld === false ? 'Non' : 'Oui',
     eligible_dhd_aerien: p.eligible_dhd_aerien === false ? 'Non' : 'Oui',
     eligible_dhd_maritime: p.eligible_dhd_maritime === false ? 'Non' : 'Oui',
+    eligible_ca: p.eligible_ca === false ? 'Non' : 'Oui',
     actif: p.actif ? 'Oui' : 'Non',
   })), [listProduits, categories]);
 
@@ -580,21 +590,7 @@ export default function Produits() {
                               <Tag className="h-3 w-3" />
                               {produit.category?.nom || 'Sans catégorie'}
                             </span>
-                            {produit.eligible_ld === false && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                                Non éligible LD
-                              </span>
-                            )}
-                            {produit.eligible_dhd_aerien === false && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                                Non éligible DHD Aérien
-                              </span>
-                            )}
-                            {produit.eligible_dhd_maritime === false && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                                Non éligible DHD Maritime
-                              </span>
-                            )}
+                            <EligibiliteBadges produit={produit} />
                           </div>
                         </td>
                         <td className="px-6 py-3">
@@ -660,21 +656,7 @@ export default function Produits() {
 
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm text-blue-600 font-semibold">Catégorie : {produit.category?.nom || 'Sans catégorie'}</span>
-                      {produit.eligible_ld === false && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                          Non éligible LD
-                        </span>
-                      )}
-                      {produit.eligible_dhd_aerien === false && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                          Non éligible DHD Aérien
-                        </span>
-                      )}
-                      {produit.eligible_dhd_maritime === false && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                          Non éligible DHD Maritime
-                        </span>
-                      )}
+                      <EligibiliteBadges produit={produit} />
                     </div>
 
                     {(canEditProduit || canDeleteProduit) && (
@@ -973,20 +955,9 @@ export default function Produits() {
                   {categories.map((cat) => (
                     <tr key={cat.id} className="hover:bg-slate-50 transition-colors">
                       <td className="p-3 font-medium">
-                        <div className="flex items-center gap-2">
-                          {cat.nom}
-                          {cat.is_default && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
-                              <Lock size={10} />
-                              Système
-                            </span>
-                          )}
-                        </div>
+                        {cat.nom}
                       </td>
                       <td className="p-3 text-right">
-                        {cat.is_default ? (
-                          <span className="text-xs text-slate-400 italic">Non modifiable</span>
-                        ) : (
                           <div className="flex justify-end items-center gap-3">
                             <RowActions
                               onEdit={canEditCategory ? () => { setEditingCategory(cat); setCategoryForm({ nom: cat.nom }); } : undefined}
@@ -1009,7 +980,6 @@ export default function Produits() {
                               </span>
                             )}
                           </div>
-                        )}
                       </td>
                     </tr>
                   ))}
