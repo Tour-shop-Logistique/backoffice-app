@@ -238,7 +238,13 @@ const ExpeditionDetail = () => {
     const totalPoids = colis.reduce((s, c) => s + (Number(c.poids) || 0), 0);
 
     const totalLines = [
-        { label: 'Montant de base', value: expedition.montant_base },
+        {
+            // montant_base est déjà diminué de la remise promo (financée par le backoffice).
+            label: Number(expedition.montant_remise_promotion) > 0
+                ? `Montant de base (après promo −${Number(expedition.montant_remise_promotion).toLocaleString('fr-FR')})`
+                : 'Montant de base',
+            value: expedition.montant_base,
+        },
         { label: 'Prestation', value: expedition.montant_prestation },
         { label: "Frais d'emballage", value: expedition.frais_emballage },
         { label: "Enlèvement à domicile", value: expedition.frais_enlevement_domicile },

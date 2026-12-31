@@ -195,7 +195,13 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifier
     // acteur — répond à "d'où vient ce total ?" (base + prestation + frais
     // annexes/emballage/enlèvement/livraison/retard selon ce qui s'applique).
     const totalLines = [
-        { label: 'Montant de base', value: selectedExpedition.montant_base },
+        {
+            // montant_base est déjà diminué de la remise promo (financée par le backoffice).
+            label: Number(selectedExpedition.montant_remise_promotion) > 0
+                ? `Montant de base (après promo −${Number(selectedExpedition.montant_remise_promotion).toLocaleString('fr-FR')})`
+                : 'Montant de base',
+            value: selectedExpedition.montant_base,
+        },
         { label: 'Prestation', value: selectedExpedition.montant_prestation },
         { label: "Frais d'emballage", value: selectedExpedition.frais_emballage },
         { label: "Frais d'enlèvement à domicile", value: selectedExpedition.frais_enlevement_domicile },
@@ -229,6 +235,16 @@ const ExpeditionDetailModal = ({ isOpen, onClose, selectedExpedition, onModifier
                         </span>
                     )}
                 </div>
+
+                {/* Code de suivi : seulement enregistré pour les LD (voir BackofficeExpeditionController). */}
+                {(selectedExpedition.code_suivi_expedition || String(selectedExpedition.type_expedition).toLowerCase() === 'simple') && (
+                    <div className="bg-white rounded-lg border border-slate-200 px-4 py-3">
+                        <p className="text-xs text-slate-500">Code de suivi</p>
+                        <p className={`text-sm font-semibold truncate ${selectedExpedition.code_suivi_expedition ? 'font-mono text-slate-900' : 'text-slate-400'}`}>
+                            {selectedExpedition.code_suivi_expedition || 'Non renseigné'}
+                        </p>
+                    </div>
+                )}
 
                 {/* Montant total payé par le client, avec sa composition */}
                 <div className="bg-rose-50/60 rounded-lg border border-rose-100 overflow-hidden">

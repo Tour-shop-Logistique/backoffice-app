@@ -101,6 +101,7 @@ const BilanMensuel = () => {
         ligne('Part livreurs de départ', expeditions.part_livreurs_depart, formatPDFPercent(expeditions.part_livreurs_depart, ca)),
         ligne("Part livreurs d'arrivée", expeditions.part_livreurs_arrivee, formatPDFPercent(expeditions.part_livreurs_arrivee, ca)),
         ligne('Bénéfice backoffice', expeditions.benefice_backoffice, formatPDFPercent(expeditions.benefice_backoffice, ca)),
+        ...(expeditions.remises_promotions > 0 ? [ligne('Remises promotions accordées (déjà déduites)', expeditions.remises_promotions)] : []),
         groupe('MARKETPLACE · ABONNEMENT'),
         [`Paiements validés : ${abonnement.count_paiements_valides}`, '', ''],
         ligne('Bénéfice abonnement', abonnement.benefice_backoffice),
@@ -188,6 +189,11 @@ const BilanMensuel = () => {
               <StatCard label="Part Agences" value={expeditions.part_agences_depart + expeditions.part_agences_arrivee} icon={Building2} unit={getCurrencyLabel()} colorClass="text-blue-600" />
               <StatCard label="Part Livreurs" value={expeditions.part_livreurs_depart + expeditions.part_livreurs_arrivee} icon={Truck} unit={getCurrencyLabel()} colorClass="text-orange-600" />
             </div>
+            {expeditions.remises_promotions > 0 && (
+              <p className="text-xs text-slate-500 mt-2">
+                Remises promotions accordées : <span className="font-semibold text-teal-700">{expeditions.remises_promotions.toLocaleString()} {getCurrencyLabel()}</span>, déjà déduites du bénéfice backoffice.
+              </p>
+            )}
           </div>
 
           <div>
